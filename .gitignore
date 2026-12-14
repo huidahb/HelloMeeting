@@ -1,0 +1,6 @@
+﻿build/
+out/
+.vs/
+config/agora.ini
+CMakeUserPresets.json
+*.user
