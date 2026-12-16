@@ -1,0 +1,53 @@
+﻿#pragma once
+
+#include <QByteArray>
+#include <QObject>
+#include <QString>
+#include <cstdint>
+
+namespace agora {
+namespace rtc {
+class IRtcEngine;
+}
+}
+
+// 声网引擎封装。UI 层只与本类交互，不接触任何 SDK 类型。
+// S1 职责：创建 / 初始化 / 加入频道 / 离开频道 / 销毁。
+class AgoraEngine : public QObject
+{
+    Q_OBJECT
+public:
+    explicit AgoraEngine(QObject* parent = nullptr);
+    ~AgoraEngine() override;
+
+    // 创建引擎并初始化。appId 为空时返回 false。
+    bool init(const QString& appId);
+
+    // 加入频道。调试模式下 token 可留空；安全模式必须填。
+    bool joinChannel(const QString& channel, const QString& token, std::uint32_t uid);
+
+    void leaveChannel();
+
+    // SDK 版本号；未初始化时返回空串。
+    QString sdkVersion() const;
+
+    QString lastError() const { return m_lastError; }
+
+signals:
+    void statusChanged(const QString& text);
+    void joinSucceeded(std::uint32_t uid, int elapsedMs);
+    void errorOccurred(int code, const QString& message);
+    void remoteUserJoined(std::uint32_t uid);
+
+private:
+    class EventHandler;
+
+    agora::rtc::IRtcEngine* m_engine = nullptr;
+    EventHandler* m_handler = nullptr;
+
+    QByteArray m_appId;
+    QByteArray m_token;
+    QByteArray m_channel;
+
+    QString m_lastError;
+};

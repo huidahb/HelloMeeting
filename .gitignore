@@ -1,6 +1,7 @@
 ﻿build/
 out/
 .vs/
+third_party/agora/
 config/agora.ini
 CMakeUserPresets.json
 *.user
