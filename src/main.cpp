@@ -53,24 +53,33 @@ int main(int argc, char* argv[])
     const std::uint32_t uid = config.value(QStringLiteral("agora/uid"), 0u).toUInt();
 
     if (!engine.init(appId)) {
-        window.setStatus(QStringLiteral("S1: 引擎未启动 —— %1（请在 config/agora.ini 填写 appId）")
+        window.setStatus(QStringLiteral("S2: 引擎未启动 —— %1（请在 config/agora.ini 填写 appId）")
                              .arg(engine.lastError()));
         return app.exec();
     }
 
+    // 启动本地摄像头预览。失败不中止：音频通话仍可用。
+    const bool previewOk = engine.startLocalPreview(reinterpret_cast<void*>(window.localVideoWinId()));
+    if (!previewOk)
+        window.setStatus(QStringLiteral("本地预览启动失败 —— %1（不影响音频通话）")
+                             .arg(engine.lastError()));
+
     QObject::connect(&engine, &AgoraEngine::joinSucceeded, &window,
-                     [&window, channel](std::uint32_t joinedUid, int elapsedMs) {
-                         window.setStatus(QStringLiteral("已加入频道 %1（uid=%2，耗时 %3 ms）")
-                                              .arg(channel)
-                                              .arg(joinedUid)
-                                              .arg(elapsedMs));
+                     [&window, &engine, channel, previewOk](std::uint32_t joinedUid, int elapsedMs) {
+                         QString text = QStringLiteral("已加入频道 %1（uid=%2，耗时 %3 ms）")
+                                            .arg(channel)
+                                            .arg(joinedUid)
+                                            .arg(elapsedMs);
+                         if (!previewOk)
+                             text += QStringLiteral("；本地预览失败：%1").arg(engine.lastError());
+                         window.setStatus(text);
                      });
 
     window.setStatus(QStringLiteral("SDK %1 已初始化，正在加入频道 %2 ...")
                          .arg(engine.sdkVersion(), channel));
 
     if (!engine.joinChannel(channel, token, uid))
-        window.setStatus(QStringLiteral("S1: 入会调用失败 —— %1").arg(engine.lastError()));
+        window.setStatus(QStringLiteral("S2: 入会调用失败 —— %1").arg(engine.lastError()));
 
     return app.exec();
 }

@@ -43,6 +43,7 @@ AgoraEngine::AgoraEngine(QObject* parent)
 AgoraEngine::~AgoraEngine()
 {
     leaveChannel();
+    stopLocalPreview();
 
     if (m_engine) {
         m_engine->release();
@@ -120,6 +121,47 @@ bool AgoraEngine::joinChannel(const QString& channel, const QString& token, std:
         return false;
     }
     return true;
+}
+
+bool AgoraEngine::startLocalPreview(void* hwnd)
+{
+    if (!m_engine) {
+        m_lastError = QStringLiteral("引擎尚未初始化");
+        return false;
+    }
+
+    if (!hwnd) {
+        m_lastError = QStringLiteral("视频窗口句柄为空");
+        return false;
+    }
+
+    //先开视频模块，再绑定窗口，最后启动预览。
+    m_engine->enableVideo();
+
+    rtc::VideoCanvas canvas;
+    canvas.uid = 0;                              // 0 表示本地预览，而非远端 uid
+    canvas.view = hwnd;                          
+    canvas.renderMode = media::base::RENDER_MODE_HIDDEN;  // 等比填充，超出部分裁切
+
+    const int rc = m_engine->setupLocalVideo(canvas);
+    if (rc < 0) {
+        m_lastError = QStringLiteral("setupLocalVideo 失败，错误码 %1").arg(rc);
+        return false;
+    }
+
+    const int prc = m_engine->startPreview();
+    if (prc < 0) {
+        m_lastError = QStringLiteral("startPreview 失败，错误码 %1（请检查摄像头）").arg(prc);
+        return false;
+    }
+
+    return true;
+}
+
+void AgoraEngine::stopLocalPreview()
+{
+    if (m_engine)
+        m_engine->stopPreview();
 }
 
 void AgoraEngine::leaveChannel()

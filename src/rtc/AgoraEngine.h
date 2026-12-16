@@ -12,7 +12,7 @@ class IRtcEngine;
 }
 
 // 声网引擎封装。UI 层只与本类交互，不接触任何 SDK 类型。
-// S1 职责：创建 / 初始化 / 加入频道 / 离开频道 / 销毁。
+// 职责：创建 / 初始化 / 本地预览 / 加入频道 / 离开频道 / 销毁。
 class AgoraEngine : public QObject
 {
     Q_OBJECT
@@ -25,6 +25,12 @@ public:
 
     // 加入频道。调试模式下 token 可留空；安全模式必须填。
     bool joinChannel(const QString& channel, const QString& token, std::uint32_t uid);
+
+    // 启动本地摄像头预览，把画面渲染到 hwnd 指定的窗口。
+    bool startLocalPreview(void* hwnd);
+
+    // 停止本地预览。离开频道或析构前调用。
+    void stopLocalPreview();
 
     void leaveChannel();
 
