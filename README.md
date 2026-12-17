@@ -8,7 +8,7 @@
 
 - [x] 引擎初始化与频道加入
 - [x] 本地摄像头预览
-- [ ] 多路远端画面
+- [x] 多路远端画面
 - [ ] 麦克风 / 摄像头开关
 - [ ] 入会界面与真实用户 ID
 - [ ] 屏幕共享（桌面 / 应用窗口）
@@ -32,7 +32,7 @@
 
 ### 1. 放置声网 SDK
 
-SDK 体积较大，未纳入版本库。从[声网文档中心](https://docs.shengwang.cn/)下载 Windows 版 Native SDK 后，按下列结构摆放：
+从[声网文档中心](https://docs.shengwang.cn/)下载 Windows 版 Native SDK 后，按下列结构摆放：
 
 ```
 third_party/agora/

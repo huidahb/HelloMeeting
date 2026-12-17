@@ -40,8 +40,18 @@ int main(int argc, char* argv[])
                          window.setStatus(QStringLiteral("错误 [%1] %2").arg(code).arg(message));
                      });
     QObject::connect(&engine, &AgoraEngine::remoteUserJoined, &window,
+                     [&window, &engine](std::uint32_t uid) {
+                         WId wid = window.addRemoteView(uid);
+                         if (engine.setupRemoteVideo(uid, reinterpret_cast<void*>(wid)))
+                             window.setStatus(QStringLiteral("远端用户 %1 已进入频道").arg(uid));
+                         else
+                             window.setStatus(QStringLiteral("远端用户 %1 视频渲染失败：%2")
+                                                  .arg(uid).arg(engine.lastError()));
+                     });
+    QObject::connect(&engine, &AgoraEngine::remoteUserOffline, &window,
                      [&window](std::uint32_t uid) {
-                         window.setStatus(QStringLiteral("远端用户 %1 已进入频道").arg(uid));
+                         window.removeRemoteView(uid);
+                         window.setStatus(QStringLiteral("远端用户 %1 已离开").arg(uid));
                      });
 
     // 读取配置文件，获取 appId、token、channel、uid
@@ -53,7 +63,7 @@ int main(int argc, char* argv[])
     const std::uint32_t uid = config.value(QStringLiteral("agora/uid"), 0u).toUInt();
 
     if (!engine.init(appId)) {
-        window.setStatus(QStringLiteral("S2: 引擎未启动 —— %1（请在 config/agora.ini 填写 appId）")
+        window.setStatus(QStringLiteral("S3: 引擎未启动 —— %1（请在 config/agora.ini 填写 appId）")
                              .arg(engine.lastError()));
         return app.exec();
     }
@@ -79,7 +89,7 @@ int main(int argc, char* argv[])
                          .arg(engine.sdkVersion(), channel));
 
     if (!engine.joinChannel(channel, token, uid))
-        window.setStatus(QStringLiteral("S2: 入会调用失败 —— %1").arg(engine.lastError()));
+        window.setStatus(QStringLiteral("S3: 入会调用失败 —— %1").arg(engine.lastError()));
 
     return app.exec();
 }

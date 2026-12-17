@@ -12,8 +12,6 @@ class AgoraEngine::EventHandler : public rtc::IRtcEngineEventHandler
 {
 public:
     explicit EventHandler(AgoraEngine* owner) : m_owner(owner) {}
-
-    // 事件回调：SDK 在内部线程触发，这里只做转发。
     void onJoinChannelSuccess(const char* channel, rtc::uid_t uid, int elapsed) override
     {
         Q_UNUSED(channel)
@@ -24,6 +22,12 @@ public:
     {
         Q_UNUSED(elapsed)
         emit m_owner->remoteUserJoined(uid);
+    }
+
+    void onUserOffline(rtc::uid_t uid, rtc::USER_OFFLINE_REASON_TYPE reason) override
+    {
+        Q_UNUSED(reason)
+        emit m_owner->remoteUserOffline(uid);
     }
 
     void onError(int err, const char* msg) override
@@ -111,7 +115,7 @@ bool AgoraEngine::joinChannel(const QString& channel, const QString& token, std:
     options.channelProfile = CHANNEL_PROFILE_COMMUNICATION;
     options.clientRoleType = rtc::CLIENT_ROLE_BROADCASTER;
     options.publishMicrophoneTrack = true;
-    options.publishCameraTrack = false;   
+    options.publishCameraTrack = true;    // S3: 发布摄像头视频流给远端
     options.autoSubscribeAudio = true;
     options.autoSubscribeVideo = true;
 
@@ -162,6 +166,32 @@ void AgoraEngine::stopLocalPreview()
 {
     if (m_engine)
         m_engine->stopPreview();
+}
+
+bool AgoraEngine::setupRemoteVideo(std::uint32_t uid, void* hwnd)
+{
+    if (!m_engine) {
+        m_lastError = QStringLiteral("引擎尚未初始化");
+        return false;
+    }
+
+    if (!hwnd) {
+        m_lastError = QStringLiteral("视频窗口句柄为空");
+        return false;
+    }
+
+    rtc::VideoCanvas canvas;
+    canvas.uid = uid;                              // 远端用户的 uid，区别于本地的 0
+    canvas.view = hwnd;
+    canvas.renderMode = media::base::RENDER_MODE_HIDDEN;
+
+    const int rc = m_engine->setupRemoteVideo(canvas);
+    if (rc < 0) {
+        m_lastError = QStringLiteral("setupRemoteVideo 失败，错误码 %1").arg(rc);
+        return false;
+    }
+
+    return true;
 }
 
 void AgoraEngine::leaveChannel()

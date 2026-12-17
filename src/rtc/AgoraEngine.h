@@ -12,7 +12,7 @@ class IRtcEngine;
 }
 
 // 声网引擎封装。UI 层只与本类交互，不接触任何 SDK 类型。
-// 职责：创建 / 初始化 / 本地预览 / 加入频道 / 离开频道 / 销毁。
+// 职责：创建 / 初始化 / 本地预览 / 远端渲染 / 加入频道 / 离开频道 / 销毁。
 class AgoraEngine : public QObject
 {
     Q_OBJECT
@@ -29,6 +29,9 @@ public:
     // 启动本地摄像头预览，把画面渲染到 hwnd 指定的窗口。
     bool startLocalPreview(void* hwnd);
 
+    // 把远端用户 uid 的视频画面渲染到 hwnd 指定的窗口。
+    bool setupRemoteVideo(std::uint32_t uid, void* hwnd);
+
     // 停止本地预览。离开频道或析构前调用。
     void stopLocalPreview();
 
@@ -44,6 +47,7 @@ signals:
     void joinSucceeded(std::uint32_t uid, int elapsedMs);
     void errorOccurred(int code, const QString& message);
     void remoteUserJoined(std::uint32_t uid);
+    void remoteUserOffline(std::uint32_t uid);
 
 private:
     class EventHandler;
