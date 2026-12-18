@@ -1,7 +1,9 @@
 ﻿#include "MainWindow.h"
 
 #include <QGridLayout>
+#include <QHBoxLayout>
 #include <QLabel>
+#include <QPushButton>
 #include <QVBoxLayout>
 
 MainWindow::MainWindow(QWidget* parent)
@@ -10,9 +12,20 @@ MainWindow::MainWindow(QWidget* parent)
     setWindowTitle("HelloMeeting");
     resize(1200, 760);
 
-    m_status = new QLabel(QStringLiteral("S3: 等待引擎初始化"), this);
+    m_status = new QLabel(QStringLiteral("S4: 等待引擎初始化"), this);
     m_status->setAlignment(Qt::AlignCenter);
     m_status->setWordWrap(true);    // 自动换行，避免文字过长超出窗口
+
+    // 控制按钮行：麦克风 / 摄像头开关
+    m_micButton = new QPushButton(QStringLiteral("静音"), this);
+    m_cameraButton = new QPushButton(QStringLiteral("关闭摄像头"), this);
+    auto* controls = new QHBoxLayout;
+    controls->addWidget(m_micButton);
+    controls->addWidget(m_cameraButton);
+    controls->addStretch();
+
+    connect(m_micButton, &QPushButton::clicked, this, &MainWindow::onMicClicked);
+    connect(m_cameraButton, &QPushButton::clicked, this, &MainWindow::onCameraClicked);
 
     // 本地视频渲染区
     m_videoView = new QWidget(this);
@@ -21,6 +34,7 @@ MainWindow::MainWindow(QWidget* parent)
 
     auto* root = new QVBoxLayout(this);
     root->addWidget(m_status);
+    root->addLayout(controls);
 
     // 本地预览 + 远端窗口共用网格
     m_grid = new QGridLayout;
@@ -59,6 +73,20 @@ void MainWindow::removeRemoteView(std::uint32_t uid)
         return;
     m_grid->removeWidget(view);
     view->deleteLater();
+}
+
+void MainWindow::onMicClicked()
+{
+    m_micMuted = !m_micMuted;
+    m_micButton->setText(m_micMuted ? QStringLiteral("取消静音") : QStringLiteral("静音"));
+    emit micMuteRequested(m_micMuted);
+}
+
+void MainWindow::onCameraClicked()
+{
+    m_cameraMuted = !m_cameraMuted;
+    m_cameraButton->setText(m_cameraMuted ? QStringLiteral("打开摄像头") : QStringLiteral("关闭摄像头"));
+    emit cameraMuteRequested(m_cameraMuted);
 }
 
 void MainWindow::setStatus(const QString& text)

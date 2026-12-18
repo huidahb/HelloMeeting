@@ -53,6 +53,21 @@ int main(int argc, char* argv[])
                          window.removeRemoteView(uid);
                          window.setStatus(QStringLiteral("远端用户 %1 已离开").arg(uid));
                      });
+    // 麦克风 / 摄像头开关：UI 信号 -> 引擎 mute 调用
+    QObject::connect(&window, &MainWindow::micMuteRequested, &engine,
+                     [&engine, &window](bool muted) {
+                         if (engine.muteLocalAudio(muted))
+                             window.setStatus(muted ? QStringLiteral("已静音") : QStringLiteral("已取消静音"));
+                         else
+                             window.setStatus(QStringLiteral("静音切换失败：%1").arg(engine.lastError()));
+                     });
+    QObject::connect(&window, &MainWindow::cameraMuteRequested, &engine,
+                     [&engine, &window](bool muted) {
+                         if (engine.muteLocalVideo(muted))
+                             window.setStatus(muted ? QStringLiteral("已关闭摄像头") : QStringLiteral("已打开摄像头"));
+                         else
+                             window.setStatus(QStringLiteral("摄像头切换失败：%1").arg(engine.lastError()));
+                     });
 
     // 读取配置文件，获取 appId、token、channel、uid
     QSettings config = loadConfig();
@@ -63,7 +78,7 @@ int main(int argc, char* argv[])
     const std::uint32_t uid = config.value(QStringLiteral("agora/uid"), 0u).toUInt();
 
     if (!engine.init(appId)) {
-        window.setStatus(QStringLiteral("S3: 引擎未启动 —— %1（请在 config/agora.ini 填写 appId）")
+        window.setStatus(QStringLiteral("S4: 引擎未启动 —— %1（请在 config/agora.ini 填写 appId）")
                              .arg(engine.lastError()));
         return app.exec();
     }
@@ -89,7 +104,7 @@ int main(int argc, char* argv[])
                          .arg(engine.sdkVersion(), channel));
 
     if (!engine.joinChannel(channel, token, uid))
-        window.setStatus(QStringLiteral("S3: 入会调用失败 —— %1").arg(engine.lastError()));
+        window.setStatus(QStringLiteral("S4: 入会调用失败 —— %1").arg(engine.lastError()));
 
     return app.exec();
 }

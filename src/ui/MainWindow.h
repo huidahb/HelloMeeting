@@ -6,6 +6,7 @@
 
 class QLabel;
 class QGridLayout;
+class QPushButton;
 
 class MainWindow : public QWidget
 {
@@ -24,9 +25,22 @@ public:
 public slots:
     void setStatus(const QString& text);
 
+signals:
+    void micMuteRequested(bool muted);      // 用户点击麦克风按钮后的请求
+    void cameraMuteRequested(bool muted);   // 用户点击摄像头按钮后的请求
+
+private slots:
+    void onMicClicked();
+    void onCameraClicked();
+
 private:
     QLabel* m_status = nullptr;
     QWidget* m_videoView = nullptr;                 // 本地预览
     QGridLayout* m_grid = nullptr;                  // 视频网格布局
     QHash<std::uint32_t, QWidget*> m_remoteViews;   // uid -> 远端窗口
+
+    QPushButton* m_micButton = nullptr;
+    QPushButton* m_cameraButton = nullptr;
+    bool m_micMuted = false;      // 当前是否已静音
+    bool m_cameraMuted = false;   // 当前是否已停止发视频
 };

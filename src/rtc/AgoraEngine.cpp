@@ -209,3 +209,33 @@ QString AgoraEngine::sdkVersion() const
     const char* version = m_engine->getVersion(&build);
     return QString::fromUtf8(version ? version : "");
 }
+
+bool AgoraEngine::muteLocalAudio(bool mute)
+{
+    if (!m_engine) {
+        m_lastError = QStringLiteral("引擎尚未初始化");
+        return false;
+    }
+
+    const int rc = m_engine->muteLocalAudioStream(mute);
+    if (rc < 0) {
+        m_lastError = QStringLiteral("muteLocalAudioStream 失败，错误码 %1").arg(rc);
+        return false;
+    }
+    return true;
+}
+
+bool AgoraEngine::muteLocalVideo(bool mute)
+{
+    if (!m_engine) {
+        m_lastError = QStringLiteral("引擎尚未初始化");
+        return false;
+    }
+
+    const int rc = m_engine->muteLocalVideoStream(mute);
+    if (rc < 0) {
+        m_lastError = QStringLiteral("muteLocalVideoStream 失败，错误码 %1").arg(rc);
+        return false;
+    }
+    return true;
+}
