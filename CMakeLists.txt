@@ -17,6 +17,8 @@ qt_add_executable(HelloMeeting
     src/main.cpp
     src/rtc/AgoraEngine.h
     src/rtc/AgoraEngine.cpp
+    src/ui/JoinDialog.h
+    src/ui/JoinDialog.cpp
     src/ui/MainWindow.h
     src/ui/MainWindow.cpp
 )

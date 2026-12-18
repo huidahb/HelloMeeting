@@ -4,6 +4,7 @@
 #include <QSettings>
 
 #include "rtc/AgoraEngine.h"
+#include "ui/JoinDialog.h"
 #include "ui/MainWindow.h"
 
 namespace {
@@ -28,6 +29,21 @@ QSettings loadConfig()
 int main(int argc, char* argv[])
 {
     QApplication app(argc, argv);
+
+    // 先读配置：appId、token 是凭据，频道号作为入会框默认值
+    QSettings config = loadConfig();
+    const QString appId = config.value(QStringLiteral("agora/appId")).toString();
+    const QString token = config.value(QStringLiteral("agora/token")).toString();
+    const QString defaultChannel =
+        config.value(QStringLiteral("agora/channel"), QStringLiteral("3728091")).toString();
+
+    // 先弹入会框：用户输入频道号和用户 ID，取消则直接退出
+    JoinDialog joinDialog(defaultChannel);
+    if (joinDialog.exec() != QDialog::Accepted)
+        return 0;
+
+    const QString channel = joinDialog.channel();
+    const std::uint32_t uid = joinDialog.uid();
 
     MainWindow window;
     window.show();
@@ -69,16 +85,8 @@ int main(int argc, char* argv[])
                              window.setStatus(QStringLiteral("摄像头切换失败：%1").arg(engine.lastError()));
                      });
 
-    // 读取配置文件，获取 appId、token、channel、uid
-    QSettings config = loadConfig();
-    const QString appId = config.value(QStringLiteral("agora/appId")).toString();
-    const QString token = config.value(QStringLiteral("agora/token")).toString();
-    const QString channel =
-        config.value(QStringLiteral("agora/channel"), QStringLiteral("3728091")).toString();
-    const std::uint32_t uid = config.value(QStringLiteral("agora/uid"), 0u).toUInt();
-
     if (!engine.init(appId)) {
-        window.setStatus(QStringLiteral("S4: 引擎未启动 —— %1（请在 config/agora.ini 填写 appId）")
+        window.setStatus(QStringLiteral("S5: 引擎未启动 —— %1（请在 config/agora.ini 填写 appId）")
                              .arg(engine.lastError()));
         return app.exec();
     }
@@ -104,7 +112,7 @@ int main(int argc, char* argv[])
                          .arg(engine.sdkVersion(), channel));
 
     if (!engine.joinChannel(channel, token, uid))
-        window.setStatus(QStringLiteral("S4: 入会调用失败 —— %1").arg(engine.lastError()));
+        window.setStatus(QStringLiteral("S5: 入会调用失败 —— %1").arg(engine.lastError()));
 
     return app.exec();
 }
