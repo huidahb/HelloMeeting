@@ -21,6 +21,8 @@ qt_add_executable(HelloMeeting
     src/ui/JoinDialog.cpp
     src/ui/MainWindow.h
     src/ui/MainWindow.cpp
+    src/ui/ShareDialog.h
+    src/ui/ShareDialog.cpp
 )
 
 target_include_directories(HelloMeeting PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)

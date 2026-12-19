@@ -3,6 +3,7 @@
 #include <QByteArray>
 #include <QObject>
 #include <QString>
+#include <QVector>
 #include <cstdint>
 
 namespace agora {
@@ -12,7 +13,7 @@ class IRtcEngine;
 }
 
 // 声网引擎封装。UI 层只与本类交互，不接触任何 SDK 类型。
-// 职责：创建 / 初始化 / 本地预览 / 远端渲染 / 加入频道 / 离开频道 / 静音开关 / 销毁。
+// 职责：创建 / 初始化 / 本地预览 / 远端渲染 / 加入频道 / 离开频道 / 静音开关 / 屏幕共享 / 销毁。
 class AgoraEngine : public QObject
 {
     Q_OBJECT
@@ -40,6 +41,23 @@ public:
 
     // 停止/恢复发布本地摄像头画面。mute=true 时远端看不到，本地预览仍显示。
     bool muteLocalVideo(bool mute);
+
+    // 可共享的屏幕 / 窗口源信息
+    struct ScreenSourceInfo {
+        enum class Type { Screen, Window };
+        Type type = Type::Screen;
+        std::int64_t id = 0;
+        QString name;
+    };
+
+    // 枚举可共享的屏幕和窗口
+    QVector<ScreenSourceInfo> screenSources() const;
+
+    // 开始共享屏幕 / 窗口。id 为源 ID，isWindow=true 表示共享窗口。
+    bool startScreenShare(std::int64_t id, bool isWindow);
+
+    // 停止共享，恢复发布摄像头
+    bool stopScreenShare();
 
     void leaveChannel();
 

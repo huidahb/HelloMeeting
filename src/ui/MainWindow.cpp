@@ -16,16 +16,19 @@ MainWindow::MainWindow(QWidget* parent)
     m_status->setAlignment(Qt::AlignCenter);
     m_status->setWordWrap(true);    // 自动换行，避免文字过长超出窗口
 
-    // 控制按钮行：麦克风 / 摄像头开关
+    // 控制按钮行：麦克风 / 摄像头 / 屏幕共享
     m_micButton = new QPushButton(QStringLiteral("静音"), this);
     m_cameraButton = new QPushButton(QStringLiteral("关闭摄像头"), this);
+    m_shareButton = new QPushButton(QStringLiteral("共享屏幕"), this);
     auto* controls = new QHBoxLayout;
     controls->addWidget(m_micButton);
     controls->addWidget(m_cameraButton);
+    controls->addWidget(m_shareButton);
     controls->addStretch();
 
     connect(m_micButton, &QPushButton::clicked, this, &MainWindow::onMicClicked);
     connect(m_cameraButton, &QPushButton::clicked, this, &MainWindow::onCameraClicked);
+    connect(m_shareButton, &QPushButton::clicked, this, &MainWindow::onShareClicked);
 
     // 本地视频渲染区
     m_videoView = new QWidget(this);
@@ -87,6 +90,20 @@ void MainWindow::onCameraClicked()
     m_cameraMuted = !m_cameraMuted;
     m_cameraButton->setText(m_cameraMuted ? QStringLiteral("打开摄像头") : QStringLiteral("关闭摄像头"));
     emit cameraMuteRequested(m_cameraMuted);
+}
+
+void MainWindow::onShareClicked()
+{
+    if (!m_sharing)
+        emit shareScreenRequested();
+    else
+        emit stopShareRequested();
+}
+
+void MainWindow::setSharing(bool sharing)
+{
+    m_sharing = sharing;
+    m_shareButton->setText(sharing ? QStringLiteral("停止共享") : QStringLiteral("共享屏幕"));
 }
 
 void MainWindow::setStatus(const QString& text)

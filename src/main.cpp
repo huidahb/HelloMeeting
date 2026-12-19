@@ -2,10 +2,12 @@
 #include <QDir>
 #include <QFile>
 #include <QSettings>
+#include <QStringList>
 
 #include "rtc/AgoraEngine.h"
 #include "ui/JoinDialog.h"
 #include "ui/MainWindow.h"
+#include "ui/ShareDialog.h"
 
 namespace {
 
@@ -84,9 +86,50 @@ int main(int argc, char* argv[])
                          else
                              window.setStatus(QStringLiteral("摄像头切换失败：%1").arg(engine.lastError()));
                      });
+    // 屏幕共享：点「共享屏幕」→ 弹源选择框 → 开始共享
+    QObject::connect(&window, &MainWindow::shareScreenRequested, &engine,
+                     [&window, &engine]() {
+                         const auto sources = engine.screenSources();
+                         QStringList items;
+                         items.reserve(sources.size());
+                         for (const auto& s : sources) {
+                             const QString prefix =
+                                 (s.type == AgoraEngine::ScreenSourceInfo::Type::Screen)
+                                     ? QStringLiteral("屏幕：")
+                                     : QStringLiteral("窗口：");
+                             items << prefix + s.name;
+                         }
+
+                         ShareDialog dialog(items);
+                         if (dialog.exec() != QDialog::Accepted)
+                             return;
+
+                         const int idx = dialog.selectedIndex();
+                         if (idx < 0 || idx >= sources.size())
+                             return;
+
+                         const auto& src = sources[idx];
+                         const bool isWindow =
+                             (src.type == AgoraEngine::ScreenSourceInfo::Type::Window);
+                         if (engine.startScreenShare(src.id, isWindow)) {
+                             window.setSharing(true);
+                             window.setStatus(QStringLiteral("已开始共享：%1").arg(src.name));
+                         } else {
+                             window.setStatus(QStringLiteral("共享失败：%1").arg(engine.lastError()));
+                         }
+                     });
+    QObject::connect(&window, &MainWindow::stopShareRequested, &engine,
+                     [&window, &engine]() {
+                         if (engine.stopScreenShare()) {
+                             window.setSharing(false);
+                             window.setStatus(QStringLiteral("已停止共享"));
+                         } else {
+                             window.setStatus(QStringLiteral("停止共享失败：%1").arg(engine.lastError()));
+                         }
+                     });
 
     if (!engine.init(appId)) {
-        window.setStatus(QStringLiteral("S5: 引擎未启动 —— %1（请在 config/agora.ini 填写 appId）")
+        window.setStatus(QStringLiteral("S6: 引擎未启动 —— %1（请在 config/agora.ini 填写 appId）")
                              .arg(engine.lastError()));
         return app.exec();
     }
@@ -112,7 +155,7 @@ int main(int argc, char* argv[])
                          .arg(engine.sdkVersion(), channel));
 
     if (!engine.joinChannel(channel, token, uid))
-        window.setStatus(QStringLiteral("S5: 入会调用失败 —— %1").arg(engine.lastError()));
+        window.setStatus(QStringLiteral("S6: 入会调用失败 —— %1").arg(engine.lastError()));
 
     return app.exec();
 }

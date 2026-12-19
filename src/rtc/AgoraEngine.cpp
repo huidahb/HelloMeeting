@@ -239,3 +239,81 @@ bool AgoraEngine::muteLocalVideo(bool mute)
     }
     return true;
 }
+
+QVector<AgoraEngine::ScreenSourceInfo> AgoraEngine::screenSources() const
+{
+    QVector<ScreenSourceInfo> result;
+    if (!m_engine)
+        return result;
+
+    // 缩略图尺寸传 0，不抓缩略图，只要名称和 ID
+    SIZE thumb = {0, 0};    // Windows 原生 SIZE（cx、cy）
+    SIZE icon = {0, 0};
+    rtc::IScreenCaptureSourceList* list = m_engine->getScreenCaptureSources(thumb, icon, true);
+    if (!list)
+        return result;
+
+    const unsigned int count = list->getCount();
+    result.reserve(static_cast<int>(count));
+    for (unsigned int i = 0; i < count; ++i) {
+        const rtc::ScreenCaptureSourceInfo info = list->getSourceInfo(i);
+        ScreenSourceInfo item;
+        item.type = (info.type == rtc::ScreenCaptureSourceType_Screen)
+                        ? ScreenSourceInfo::Type::Screen
+                        : ScreenSourceInfo::Type::Window;
+        item.id = info.sourceId;
+        item.name = QString::fromUtf8(info.sourceName ? info.sourceName : "");
+        result.append(item);
+    }
+    list->release();
+    return result;
+}
+
+bool AgoraEngine::startScreenShare(std::int64_t id, bool isWindow)
+{
+    if (!m_engine) {
+        m_lastError = QStringLiteral("引擎尚未初始化");
+        return false;
+    }
+
+    // 先开始采集，再切换发布选项（声网官方文档推荐的顺序）
+    rtc::Rectangle region;                 // 空矩形 = 共享整个源
+    rtc::ScreenCaptureParameters params;   // 默认编码参数
+    const int rc = isWindow
+        ? m_engine->startScreenCaptureByWindowId(id, region, params)
+        : m_engine->startScreenCaptureByDisplayId(id, region, params);
+    if (rc < 0) {
+        m_lastError = QStringLiteral("启动屏幕共享失败，错误码 %1").arg(rc);
+        return false;
+    }
+
+    // 视频源二选一：停摄像头轨道，发屏幕轨道
+    rtc::ChannelMediaOptions options;
+    options.publishCameraTrack = false;
+    options.publishScreenTrack = true;
+    if (m_engine->updateChannelMediaOptions(options) < 0) {
+        m_lastError = QStringLiteral("切换屏幕发布失败");
+        return false;
+    }
+    return true;
+}
+
+bool AgoraEngine::stopScreenShare()
+{
+    if (!m_engine) {
+        m_lastError = QStringLiteral("引擎尚未初始化");
+        return false;
+    }
+
+    m_engine->stopScreenCapture();
+
+    // 恢复摄像头轨道
+    rtc::ChannelMediaOptions options;
+    options.publishCameraTrack = true;
+    options.publishScreenTrack = false;
+    if (m_engine->updateChannelMediaOptions(options) < 0) {
+        m_lastError = QStringLiteral("恢复摄像头发布失败");
+        return false;
+    }
+    return true;
+}

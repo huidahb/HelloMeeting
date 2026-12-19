@@ -24,14 +24,18 @@ public:
 
 public slots:
     void setStatus(const QString& text);
+    void setSharing(bool sharing);   // 更新共享按钮文字（由装配层在成功/失败时调用）
 
 signals:
     void micMuteRequested(bool muted);      // 用户点击麦克风按钮后的请求
     void cameraMuteRequested(bool muted);   // 用户点击摄像头按钮后的请求
+    void shareScreenRequested();            // 用户点「共享屏幕」
+    void stopShareRequested();              // 用户点「停止共享」
 
 private slots:
     void onMicClicked();
     void onCameraClicked();
+    void onShareClicked();
 
 private:
     QLabel* m_status = nullptr;
@@ -41,6 +45,8 @@ private:
 
     QPushButton* m_micButton = nullptr;
     QPushButton* m_cameraButton = nullptr;
+    QPushButton* m_shareButton = nullptr;
     bool m_micMuted = false;      // 当前是否已静音
     bool m_cameraMuted = false;   // 当前是否已停止发视频
+    bool m_sharing = false;       // 当前是否正在共享屏幕
 };
