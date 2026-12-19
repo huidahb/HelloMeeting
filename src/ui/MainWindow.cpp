@@ -22,8 +22,8 @@ MainWindow::MainWindow(QWidget* parent)
 
     // 大窗：本地预览
     m_bigView = new QWidget(this);
+    m_bigView->setObjectName(QStringLiteral("bigView"));
     m_bigView->setMinimumSize(480, 360);
-    m_bigView->setStyleSheet(QStringLiteral("background-color:black;"));
 
     // 左侧远端小窗列表容器
     auto* remoteList = new QWidget(this);
@@ -70,8 +70,8 @@ WId MainWindow::addRemoteView(std::uint32_t uid)
         return existing->winId();
 
     auto* view = new QWidget(this);
+    view->setObjectName(QStringLiteral("remoteView"));
     view->setFixedSize(220, 160);
-    view->setStyleSheet(QStringLiteral("background-color:black;"));
     m_remoteListLayout->addWidget(view);
 
     m_remoteViews.insert(uid, view);

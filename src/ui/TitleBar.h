@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QIcon>
 #include <QWidget>
 
 class QLabel;
@@ -23,5 +24,7 @@ protected:
 private:
     void onMaximizeClicked();
 
-    QPushButton* m_maxButton = nullptr;  // 保留指针以便最大化/还原时切换图标
+    QPushButton* m_maxButton = nullptr;  // 保留指针，便于最大化/还原时切换图标
+    QIcon m_maximizeIcon;                 // 最大化图标（单个方块）
+    QIcon m_restoreIcon;                  // 还原图标（两个叠放方块）
 };

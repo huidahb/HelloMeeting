@@ -18,10 +18,6 @@ QToolButton* makeToolButton(const QString& text, const QString& iconPath, QWidge
     btn->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);  // 图标在上、文字在下
     btn->setCheckable(true);
     btn->setFixedSize(72, 52);
-    btn->setStyleSheet(QStringLiteral(
-        "QToolButton{border:none;color:#333333;font-size:13px;}"
-        "QToolButton:hover{background-color:rgba(0,0,0,40);border-radius:6px;}"
-        "QToolButton:checked{background-color:rgba(0,0,0,60);border-radius:6px;}"));
     return btn;
 }
 
@@ -30,19 +26,17 @@ QToolButton* makeToolButton(const QString& text, const QString& iconPath, QWidge
 BottomBar::BottomBar(QWidget* parent)
     : QWidget(parent)
 {
+    setObjectName(QStringLiteral("bottomBar"));
     setFixedHeight(64);
     setAttribute(Qt::WA_StyledBackground);
-    setStyleSheet(QStringLiteral("background-color:rgb(230,240,250);"));
 
     m_micButton = makeToolButton(QStringLiteral("静音"), QStringLiteral(":/bottombar/microfeng_open.svg"), this);
     m_cameraButton = makeToolButton(QStringLiteral("关闭摄像头"), QStringLiteral(":/bottombar/camera_open.svg"), this);
     m_shareButton = makeToolButton(QStringLiteral("共享屏幕"), QStringLiteral(":/bottombar/screen_share.svg"), this);
 
     m_endButton = new QPushButton(QStringLiteral("结束会议"), this);
+    m_endButton->setObjectName(QStringLiteral("endButton"));
     m_endButton->setFixedSize(96, 40);
-    m_endButton->setStyleSheet(QStringLiteral(
-        "QPushButton{background-color:rgb(230,230,230);color:rgb(220,40,40);border-radius:6px;font-size:14px;}"
-        "QPushButton:hover{background-color:rgb(240,200,200);}"));
 
     auto* layout = new QHBoxLayout(this);
     layout->addStretch();

@@ -1,0 +1,62 @@
+/* ============================================================
+   HelloMeeting 全局样式表
+   界面配色 / 字体 / 悬停效果集中在这里管理；
+   图标由代码用 QIcon 设置，不写在样式表里。
+   ============================================================ */
+
+/* ---------- 标题栏 ---------- */
+#titleBar {
+    background-color: rgb(54, 54, 54);
+}
+
+#titleLabel {
+    font-family: 'Microsoft YaHei';
+    font-size: 16px;
+    color: #BDC8E2;
+    background-color: transparent;
+}
+
+/* 标题栏窗口控制按钮（最小化 / 最大化 / 关闭） */
+#titleBar QPushButton {
+    border: none;
+    background-color: transparent;
+}
+#titleBar QPushButton:hover {
+    background-color: rgb(99, 99, 99);
+}
+
+/* ---------- 底部栏 ---------- */
+#bottomBar {
+    background-color: rgb(230, 240, 250);
+}
+
+/* 底部工具按钮（静音 / 摄像头 / 共享屏幕） */
+#bottomBar QToolButton {
+    border: none;
+    color: #333333;
+    font-size: 13px;
+}
+#bottomBar QToolButton:hover {
+    background-color: rgba(0, 0, 0, 40);
+    border-radius: 6px;
+}
+#bottomBar QToolButton:checked {
+    background-color: rgba(0, 0, 0, 60);
+    border-radius: 6px;
+}
+
+/* 结束会议按钮 */
+#endButton {
+    background-color: rgb(230, 230, 230);
+    color: rgb(220, 40, 40);
+    border-radius: 6px;
+    font-size: 14px;
+}
+#endButton:hover {
+    background-color: rgb(240, 200, 200);
+}
+
+/* ---------- 视频渲染区 ---------- */
+#bigView, #remoteView {
+    background-color: black;
+}

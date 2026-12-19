@@ -38,6 +38,7 @@ qt_add_resources(HelloMeeting "app_resources"
     PREFIX "/"
     BASE "resources"
     FILES
+        resources/style.qss
         resources/titlebar/logo.png
         resources/titlebar/min.svg
         resources/titlebar/min_hover.svg

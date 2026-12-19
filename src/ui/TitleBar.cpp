@@ -5,6 +5,7 @@
 #include <QMouseEvent>
 #include <QPixmap>
 #include <QPushButton>
+#include <QSize>
 #include <QWindow>
 
 namespace {
@@ -12,14 +13,13 @@ namespace {
 constexpr int kButtonSize = 32;
 constexpr int kTitleBarHeight = 42;
 
-// 创建标题栏按钮：图标 + hover 时换图标并加深背景。
-QPushButton* makeTitleButton(const QString& iconPath, const QString& hoverIconPath, QWidget* parent)
+// 创建标题栏窗口控制按钮：图标用 QIcon 设置，边框与悬停背景交给 style.qss。
+QPushButton* makeTitleButton(const QIcon& icon, QWidget* parent)
 {
     auto* btn = new QPushButton(parent);
     btn->setFixedSize(kButtonSize, kButtonSize);
-    btn->setStyleSheet(QStringLiteral("QPushButton{border:none;background-image:url(%1);}"
-                                      "QPushButton:hover{background-color:rgb(99,99,99);background-image:url(%2);}")
-                           .arg(iconPath, hoverIconPath));
+    btn->setIcon(icon);
+    btn->setIconSize(QSize(32, 32));
     return btn;
 }
 
@@ -28,9 +28,9 @@ QPushButton* makeTitleButton(const QString& iconPath, const QString& hoverIconPa
 TitleBar::TitleBar(QWidget* parent)
     : QWidget(parent)
 {
+    setObjectName(QStringLiteral("titleBar"));
     setFixedHeight(kTitleBarHeight);
-    setAttribute(Qt::WA_StyledBackground); 
-    setStyleSheet(QStringLiteral("background-color:rgb(54,54,54);"));
+    setAttribute(Qt::WA_StyledBackground);
 
     auto* logo = new QLabel(this);
     logo->setFixedSize(32, 32);
@@ -38,15 +38,15 @@ TitleBar::TitleBar(QWidget* parent)
                         .scaled(32, 32, Qt::KeepAspectRatio, Qt::SmoothTransformation));
 
     auto* title = new QLabel(QStringLiteral("HelloMeeting"), this);
-    title->setStyleSheet(QStringLiteral("QLabel{font-family:'Microsoft YaHei';font-size:16px;"
-                                        "color:#BDC8E2;background-color:transparent;}"));
+    title->setObjectName(QStringLiteral("titleLabel"));
 
-    auto* minButton = makeTitleButton(QStringLiteral(":/titlebar/min.svg"),
-                                      QStringLiteral(":/titlebar/min_hover.svg"), this);
-    m_maxButton = makeTitleButton(QStringLiteral(":/titlebar/maximize.svg"),
-                                  QStringLiteral(":/titlebar/maximize_hover.svg"), this);
-    auto* closeButton = makeTitleButton(QStringLiteral(":/titlebar/close.svg"),
-                                        QStringLiteral(":/titlebar/close_hover.svg"), this);
+    // 预存两个图标，供最大化/还原时切换。
+    m_maximizeIcon = QIcon(QStringLiteral(":/titlebar/maximize.svg"));
+    m_restoreIcon = QIcon(QStringLiteral(":/titlebar/restore.svg"));
+
+    auto* minButton = makeTitleButton(QIcon(QStringLiteral(":/titlebar/min.svg")), this);
+    m_maxButton = makeTitleButton(m_maximizeIcon, this);
+    auto* closeButton = makeTitleButton(QIcon(QStringLiteral(":/titlebar/close.svg")), this);
 
     auto* layout = new QHBoxLayout(this);
     layout->setContentsMargins(8, 0, 8, 0);
@@ -87,12 +87,6 @@ void TitleBar::onMaximizeClicked()
     else
         window()->showMaximized();
 
-    // 最大化/还原时切换按钮图标。
-    const QString icon = maximized ? QStringLiteral(":/titlebar/maximize.svg")
-                                   : QStringLiteral(":/titlebar/restore.svg");
-    const QString hover = maximized ? QStringLiteral(":/titlebar/maximize_hover.svg")
-                                    : QStringLiteral(":/titlebar/restore_hover.svg");
-    m_maxButton->setStyleSheet(QStringLiteral("QPushButton{border:none;background-image:url(%1);}"
-                                              "QPushButton:hover{background-color:rgb(99,99,99);background-image:url(%2);}")
-                                   .arg(icon, hover));
+    // 点击前已最大化 -> 即将还原 -> 显示"最大化"图标；反之显示"还原"图标。
+    m_maxButton->setIcon(maximized ? m_maximizeIcon : m_restoreIcon);
 }

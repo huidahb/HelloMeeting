@@ -32,6 +32,11 @@ int main(int argc, char* argv[])
 {
     QApplication app(argc, argv);
 
+    // 加载全局样式表：界面配色统一集中在 resources/style.qss，便于集中管理。
+    QFile styleFile(QStringLiteral(":/style.qss"));
+    if (styleFile.open(QIODevice::ReadOnly | QIODevice::Text))
+        app.setStyleSheet(QString::fromUtf8(styleFile.readAll()));
+
     // 先读配置：appId、token 是凭据，频道号作为入会框默认值
     QSettings config = loadConfig();
     const QString appId = config.value(QStringLiteral("agora/appId")).toString();
