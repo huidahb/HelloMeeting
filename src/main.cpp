@@ -129,7 +129,7 @@ int main(int argc, char* argv[])
                      });
 
     if (!engine.init(appId)) {
-        window.setStatus(QStringLiteral("S6: 引擎未启动 —— %1（请在 config/agora.ini 填写 appId）")
+        window.setStatus(QStringLiteral("S7: 引擎未启动 —— %1（请在 config/agora.ini 填写 appId）")
                              .arg(engine.lastError()));
         return app.exec();
     }
@@ -155,7 +155,7 @@ int main(int argc, char* argv[])
                          .arg(engine.sdkVersion(), channel));
 
     if (!engine.joinChannel(channel, token, uid))
-        window.setStatus(QStringLiteral("S6: 入会调用失败 —— %1").arg(engine.lastError()));
+        window.setStatus(QStringLiteral("S7: 入会调用失败 —— %1").arg(engine.lastError()));
 
     return app.exec();
 }

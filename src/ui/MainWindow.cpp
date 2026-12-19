@@ -1,53 +1,66 @@
 ﻿#include "MainWindow.h"
 
-#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QPushButton>
 #include <QVBoxLayout>
 
+#include "BottomBar.h"
+#include "TitleBar.h"
+
 MainWindow::MainWindow(QWidget* parent)
-    : QWidget(parent)
+    : FramelessWindow(parent)
 {
     setWindowTitle("HelloMeeting");
     resize(1200, 760);
 
-    m_status = new QLabel(QStringLiteral("S4: 等待引擎初始化"), this);
+    m_titleBar = new TitleBar(this);
+    m_bottomBar = new BottomBar(this);
+
+    m_status = new QLabel(QStringLiteral("S7: 等待引擎初始化"), this);
     m_status->setAlignment(Qt::AlignCenter);
-    m_status->setWordWrap(true);    // 自动换行，避免文字过长超出窗口
+    m_status->setWordWrap(true);
 
-    // 控制按钮行：麦克风 / 摄像头 / 屏幕共享
-    m_micButton = new QPushButton(QStringLiteral("静音"), this);
-    m_cameraButton = new QPushButton(QStringLiteral("关闭摄像头"), this);
-    m_shareButton = new QPushButton(QStringLiteral("共享屏幕"), this);
-    auto* controls = new QHBoxLayout;
-    controls->addWidget(m_micButton);
-    controls->addWidget(m_cameraButton);
-    controls->addWidget(m_shareButton);
-    controls->addStretch();
+    // 大窗：本地预览
+    m_bigView = new QWidget(this);
+    m_bigView->setMinimumSize(480, 360);
+    m_bigView->setStyleSheet(QStringLiteral("background-color:black;"));
 
-    connect(m_micButton, &QPushButton::clicked, this, &MainWindow::onMicClicked);
-    connect(m_cameraButton, &QPushButton::clicked, this, &MainWindow::onCameraClicked);
-    connect(m_shareButton, &QPushButton::clicked, this, &MainWindow::onShareClicked);
+    // 左侧远端小窗列表容器
+    auto* remoteList = new QWidget(this);
+    remoteList->setFixedWidth(240);
+    m_remoteListLayout = new QVBoxLayout(remoteList);
+    m_remoteListLayout->setAlignment(Qt::AlignTop);
+    m_remoteListLayout->setContentsMargins(4, 4, 4, 4);
+    m_remoteListLayout->setSpacing(4);
 
-    // 本地视频渲染区
-    m_videoView = new QWidget(this);
-    m_videoView->setMinimumSize(320, 240);
-    m_videoView->setStyleSheet(QStringLiteral("background-color: black;"));
+    // 中央：左小窗列表 + 右大窗
+    auto* center = new QHBoxLayout;
+    center->addWidget(remoteList);
+    center->addWidget(m_bigView, 1);
 
+    // 整体：标题栏 + 状态栏 + 中央 + 底部栏
     auto* root = new QVBoxLayout(this);
+    root->setContentsMargins(0, 0, 0, 0);
+    root->setSpacing(0);
+    root->addWidget(m_titleBar);
     root->addWidget(m_status);
-    root->addLayout(controls);
+    root->addLayout(center, 1);
+    root->addWidget(m_bottomBar);
 
-    // 本地预览 + 远端窗口共用网格
-    m_grid = new QGridLayout;
-    m_grid->addWidget(m_videoView, 0, 0);
-    root->addLayout(m_grid, 1);
+    connect(m_titleBar, &TitleBar::closeRequested, this, &MainWindow::close);
+    connect(m_bottomBar, &BottomBar::endMeetingRequested, this, &MainWindow::close);
+
+    // 麦克风 / 摄像头：信号直连转发（信号连信号，无需中转槽）。
+    connect(m_bottomBar, &BottomBar::micToggled, this, &MainWindow::micMuteRequested);
+    connect(m_bottomBar, &BottomBar::cameraToggled, this, &MainWindow::cameraMuteRequested);
+
+    // 共享按钮：根据当前是否在共享，决定发"开始"还是"停止"。
+    connect(m_bottomBar, &BottomBar::shareToggled, this, &MainWindow::onShareToggled);
 }
 
 WId MainWindow::localVideoWinId() const
 {
-    return m_videoView->winId();
+    return m_bigView->winId();
 }
 
 WId MainWindow::addRemoteView(std::uint32_t uid)
@@ -57,15 +70,12 @@ WId MainWindow::addRemoteView(std::uint32_t uid)
         return existing->winId();
 
     auto* view = new QWidget(this);
-    view->setMinimumSize(320, 240);
-    view->setStyleSheet(QStringLiteral("background-color: black;"));
-
-    // 本地占 0 号位，远端从 1 号位起，每行 2 个
-    const int index = m_remoteViews.size() + 1;
-    m_grid->addWidget(view, index / 2, index % 2);
+    view->setFixedSize(220, 160);
+    view->setStyleSheet(QStringLiteral("background-color:black;"));
+    m_remoteListLayout->addWidget(view);
 
     m_remoteViews.insert(uid, view);
-    view->show();         
+    view->show();
     return view->winId();
 }
 
@@ -74,25 +84,11 @@ void MainWindow::removeRemoteView(std::uint32_t uid)
     auto* view = m_remoteViews.take(uid);
     if (!view)
         return;
-    m_grid->removeWidget(view);
+    m_remoteListLayout->removeWidget(view);
     view->deleteLater();
 }
 
-void MainWindow::onMicClicked()
-{
-    m_micMuted = !m_micMuted;
-    m_micButton->setText(m_micMuted ? QStringLiteral("取消静音") : QStringLiteral("静音"));
-    emit micMuteRequested(m_micMuted);
-}
-
-void MainWindow::onCameraClicked()
-{
-    m_cameraMuted = !m_cameraMuted;
-    m_cameraButton->setText(m_cameraMuted ? QStringLiteral("打开摄像头") : QStringLiteral("关闭摄像头"));
-    emit cameraMuteRequested(m_cameraMuted);
-}
-
-void MainWindow::onShareClicked()
+void MainWindow::onShareToggled()
 {
     if (!m_sharing)
         emit shareScreenRequested();
@@ -103,7 +99,7 @@ void MainWindow::onShareClicked()
 void MainWindow::setSharing(bool sharing)
 {
     m_sharing = sharing;
-    m_shareButton->setText(sharing ? QStringLiteral("停止共享") : QStringLiteral("共享屏幕"));
+    m_bottomBar->setSharing(sharing);
 }
 
 void MainWindow::setStatus(const QString& text)

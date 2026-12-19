@@ -23,6 +23,40 @@ qt_add_executable(HelloMeeting
     src/ui/MainWindow.cpp
     src/ui/ShareDialog.h
     src/ui/ShareDialog.cpp
+    src/ui/FramelessWindow.h
+    src/ui/FramelessWindow.cpp
+    src/ui/TitleBar.h
+    src/ui/TitleBar.cpp
+    src/ui/BottomBar.h
+    src/ui/BottomBar.cpp
+)
+
+# 图标资源：显式用 qt_add_resources 编译，避免依赖 AUTORCC 的隐式行为。
+# FILES 是相对项目根的实际文件路径；BASE 是"资源别名去前缀"的基准：
+# 去掉 BASE("resources") 前缀后，别名变成 titlebar/logo.png，加 PREFIX "/" => :/titlebar/logo.png
+qt_add_resources(HelloMeeting "app_resources"
+    PREFIX "/"
+    BASE "resources"
+    FILES
+        resources/titlebar/logo.png
+        resources/titlebar/min.svg
+        resources/titlebar/min_hover.svg
+        resources/titlebar/maximize.svg
+        resources/titlebar/maximize_hover.svg
+        resources/titlebar/restore.svg
+        resources/titlebar/restore_hover.svg
+        resources/titlebar/close.svg
+        resources/titlebar/close_hover.svg
+        resources/bottombar/microfeng_open.svg
+        resources/bottombar/microfeng_open_hover.svg
+        resources/bottombar/microfeng_close.svg
+        resources/bottombar/microfeng_close_hover.svg
+        resources/bottombar/camera_open.svg
+        resources/bottombar/camera_open_hover.svg
+        resources/bottombar/camera_close.svg
+        resources/bottombar/camera_close_hover.svg
+        resources/bottombar/screen_share.svg
+        resources/bottombar/screen_share_hover.svg
 )
 
 target_include_directories(HelloMeeting PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
