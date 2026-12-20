@@ -66,26 +66,55 @@ WId MainWindow::localVideoWinId() const
 WId MainWindow::addRemoteView(std::uint32_t uid)
 {
     // 同一用户重复加入时复用已有窗口
-    if (auto* existing = m_remoteViews.value(uid, nullptr))
-        return existing->winId();
+    const auto existing = m_remoteViews.constFind(uid);
+    if (existing != m_remoteViews.constEnd())
+        return existing->videoArea->winId();
 
-    auto* view = new QWidget(this);
-    view->setObjectName(QStringLiteral("remoteView"));
-    view->setFixedSize(220, 160);
-    m_remoteListLayout->addWidget(view);
+    RemoteView view;
+
+    view.container = new QWidget(this);
+    view.container->setObjectName(QStringLiteral("remoteView"));
+    view.container->setFixedSize(220, 178);
+    m_remoteListLayout->addWidget(view.container);
+
+    // 渲染区：声网绑定 videoArea 的 winId，与下方 ID 条分开（原生渲染层会盖住 Qt 控件）
+    view.videoArea = new QWidget(view.container);
+    view.videoArea->setObjectName(QStringLiteral("remoteVideoArea"));
+    view.videoArea->setGeometry(0, 0, 220, 156);
+
+    // "已关闭摄像头"占位：渲染解除后显示，恢复渲染前隐藏
+    view.offHint = new QLabel(QStringLiteral("已关闭摄像头"), view.videoArea);
+    view.offHint->setObjectName(QStringLiteral("remoteOffHint"));
+    view.offHint->setAlignment(Qt::AlignCenter);
+    view.offHint->setGeometry(view.videoArea->rect());
+    view.offHint->hide();
+
+    // 常驻 ID 条
+    auto* idLabel = new QLabel(QString::number(uid), view.container);
+    idLabel->setObjectName(QStringLiteral("remoteIdLabel"));
+    idLabel->setAlignment(Qt::AlignCenter);
+    idLabel->setGeometry(0, 156, 220, 22);
 
     m_remoteViews.insert(uid, view);
-    view->show();
-    return view->winId();
+    view.container->show();
+    return view.videoArea->winId();
 }
 
 void MainWindow::removeRemoteView(std::uint32_t uid)
 {
-    auto* view = m_remoteViews.take(uid);
-    if (!view)
+    const auto it = m_remoteViews.constFind(uid);
+    if (it == m_remoteViews.constEnd())
         return;
-    m_remoteListLayout->removeWidget(view);
-    view->deleteLater();
+    m_remoteListLayout->removeWidget(it->container);
+    it->container->deleteLater();
+    m_remoteViews.erase(it);
+}
+
+void MainWindow::setRemoteCameraOff(std::uint32_t uid, bool off)
+{
+    const auto it = m_remoteViews.constFind(uid);
+    if (it != m_remoteViews.constEnd())
+        it->offHint->setVisible(off);
 }
 
 void MainWindow::onShareToggled()

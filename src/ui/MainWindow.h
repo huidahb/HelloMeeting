@@ -27,6 +27,7 @@ public slots:
     void setSharing(bool sharing);           // 更新共享按钮状态（由装配层调用）
     void setMicMuted(bool muted);            // 同步底部栏麦克风按钮状态（由装配层调用）
     void setCameraMuted(bool muted);         // 同步底部栏摄像头按钮状态（由装配层调用）
+    void setRemoteCameraOff(std::uint32_t uid, bool off);   // 远端小窗显示/隐藏"已关闭摄像头"占位
 
 signals:
     void micMuteRequested(bool muted);
@@ -38,13 +39,20 @@ private slots:
     void onShareToggled();
 
 private:
+    // 远端小窗三件套：渲染区 + 下方 ID 条 + "已关闭摄像头"占位文字
+    struct RemoteView {
+        QWidget* container = nullptr;   // 小窗整体（渲染区 + ID 条）
+        QWidget* videoArea = nullptr;   // 视频渲染区（声网绑定 winId）
+        QLabel* offHint = nullptr;      // "已关闭摄像头"占位（默认隐藏）
+    };
+
     TitleBar* m_titleBar = nullptr;
     BottomBar* m_bottomBar = nullptr;
     QLabel* m_status = nullptr;
 
-    QWidget* m_bigView = nullptr;                   // 大窗（本地预览）
-    QVBoxLayout* m_remoteListLayout = nullptr;      // 左侧远端小窗列表
-    QHash<std::uint32_t, QWidget*> m_remoteViews;   // uid -> 远端小窗
+    QWidget* m_bigView = nullptr;                    // 大窗（本地预览）
+    QVBoxLayout* m_remoteListLayout = nullptr;       // 左侧远端小窗列表
+    QHash<std::uint32_t, RemoteView> m_remoteViews;  // uid -> 远端小窗
 
     bool m_sharing = false;                         // 当前是否正在共享
 };

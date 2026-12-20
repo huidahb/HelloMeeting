@@ -57,6 +57,19 @@
 }
 
 /* ---------- 视频渲染区 ---------- */
-#bigView, #remoteView {
+#bigView, #remoteView, #remoteVideoArea {
     background-color: black;
+}
+
+/* ---------- 远端小窗 ---------- */
+#remoteIdLabel {
+    background-color: rgb(45, 45, 45);
+    color: #BDC8E2;
+    font-size: 12px;
+}
+
+#remoteOffHint {
+    background-color: black;
+    color: #9aa0a6;
+    font-size: 13px;
 }

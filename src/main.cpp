@@ -76,6 +76,19 @@ int main(int argc, char* argv[])
                          window.removeRemoteView(uid);
                          window.setStatus(QStringLiteral("远端用户 %1 已离开").arg(uid));
                      });
+    // 远端开关摄像头：关 → 清渲染 + 显示占位文字；开 → 恢复渲染 + 隐藏占位
+    QObject::connect(&engine, &AgoraEngine::remoteCameraToggled, &window,
+                     [&window, &engine](std::uint32_t uid, bool muted) {
+                         if (muted) {
+                             engine.clearRemoteVideo(uid);
+                             window.setRemoteCameraOff(uid, true);
+                         } else if (engine.setupRemoteVideo(
+                                        uid, reinterpret_cast<void*>(window.addRemoteView(uid)))) {
+                             window.setRemoteCameraOff(uid, false);
+                         } else {
+                             window.setStatus(QStringLiteral("恢复远端视频失败：%1").arg(engine.lastError()));
+                         }
+                     });
     // 麦克风 / 摄像头开关：UI 信号 -> 引擎设备开关（muted=true 即关闭设备）
     QObject::connect(&window, &MainWindow::micMuteRequested, &engine,
                      [&engine, &window](bool muted) {

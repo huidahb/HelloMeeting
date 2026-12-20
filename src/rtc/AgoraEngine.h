@@ -33,6 +33,9 @@ public:
     // 把远端用户 uid 的视频画面渲染到 hwnd 指定的窗口。
     bool setupRemoteVideo(std::uint32_t uid, void* hwnd);
 
+    // 取消远端视频渲染（画面清空，露出窗口底色）。远端关闭摄像头时调用。
+    bool clearRemoteVideo(std::uint32_t uid);
+
     // 停止本地预览。离开频道或析构前调用。
     void stopLocalPreview();
 
@@ -72,6 +75,7 @@ signals:
     void errorOccurred(int code, const QString& message);
     void remoteUserJoined(std::uint32_t uid);
     void remoteUserOffline(std::uint32_t uid);
+    void remoteCameraToggled(std::uint32_t uid, bool muted);  // 远端关闭(muted=true)/重开摄像头
 
 private:
     class EventHandler;

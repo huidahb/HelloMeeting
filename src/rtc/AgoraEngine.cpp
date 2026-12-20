@@ -30,6 +30,19 @@ public:
         emit m_owner->remoteUserOffline(uid);
     }
 
+    void onRemoteVideoStateChanged(rtc::uid_t uid, rtc::REMOTE_VIDEO_STATE state,
+                                   rtc::REMOTE_VIDEO_STATE_REASON reason, int elapsed) override
+    {
+        Q_UNUSED(elapsed)
+        // 只处理"远端用户关闭/重开摄像头"，网络卡顿等其他状态变化不处理
+        if (state == rtc::REMOTE_VIDEO_STATE_STOPPED
+            && reason == rtc::REMOTE_VIDEO_STATE_REASON_REMOTE_MUTED)
+            emit m_owner->remoteCameraToggled(uid, true);
+        else if (state == rtc::REMOTE_VIDEO_STATE_DECODING
+                 && reason == rtc::REMOTE_VIDEO_STATE_REASON_REMOTE_UNMUTED)
+            emit m_owner->remoteCameraToggled(uid, false);
+    }
+
     void onError(int err, const char* msg) override
     {
         emit m_owner->errorOccurred(err, QString::fromUtf8(msg ? msg : ""));
@@ -191,6 +204,24 @@ bool AgoraEngine::setupRemoteVideo(std::uint32_t uid, void* hwnd)
         return false;
     }
 
+    return true;
+}
+
+bool AgoraEngine::clearRemoteVideo(std::uint32_t uid)
+{
+    if (!m_engine) {
+        m_lastError = QStringLiteral("引擎尚未初始化");
+        return false;
+    }
+
+    rtc::VideoCanvas canvas;
+    canvas.uid = uid;
+    canvas.view = nullptr;   // 官方支持：view 传空即解除渲染绑定
+    const int rc = m_engine->setupRemoteVideo(canvas);
+    if (rc < 0) {
+        m_lastError = QStringLiteral("取消远端渲染失败，错误码 %1").arg(rc);
+        return false;
+    }
     return true;
 }
 
