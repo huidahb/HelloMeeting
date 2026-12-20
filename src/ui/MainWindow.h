@@ -27,7 +27,9 @@ public slots:
     void setSharing(bool sharing);           // 更新共享按钮状态（由装配层调用）
     void setMicMuted(bool muted);            // 同步底部栏麦克风按钮状态（由装配层调用）
     void setCameraMuted(bool muted);         // 同步底部栏摄像头按钮状态（由装配层调用）
+    void setCameraButtonEnabled(bool enabled);   // 共享期间禁用/恢复摄像头按钮
     void setRemoteCameraOff(std::uint32_t uid, bool off);   // 远端小窗显示/隐藏"已关闭摄像头"占位
+    void clearLocalVideo();          // 强制重绘本地大窗，用黑底覆盖 SDK 停止推帧后的残留画面
 
 signals:
     void micMuteRequested(bool muted);

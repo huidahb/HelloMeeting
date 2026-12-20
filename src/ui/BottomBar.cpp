@@ -81,3 +81,8 @@ void BottomBar::setSharing(bool sharing)
     m_shareButton->setChecked(sharing);
     m_shareButton->setText(sharing ? QStringLiteral("停止共享") : QStringLiteral("共享屏幕"));
 }
+
+void BottomBar::setCameraButtonEnabled(bool enabled)
+{
+    m_cameraButton->setEnabled(enabled);
+}

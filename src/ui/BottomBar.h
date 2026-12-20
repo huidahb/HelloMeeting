@@ -17,6 +17,7 @@ public:
     void setMicMuted(bool muted);
     void setCameraMuted(bool muted);
     void setSharing(bool sharing);
+    void setCameraButtonEnabled(bool enabled);   // 共享期间禁用摄像头按钮（共享与摄像头互斥）
 
 signals:
     void micToggled(bool muted);       // 用户点了麦克风，muted=点击后的状态

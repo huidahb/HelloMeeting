@@ -141,6 +141,18 @@ void MainWindow::setCameraMuted(bool muted)
     m_bottomBar->setCameraMuted(muted);
 }
 
+void MainWindow::setCameraButtonEnabled(bool enabled)
+{
+    m_bottomBar->setCameraButtonEnabled(enabled);
+}
+
+void MainWindow::clearLocalVideo()
+{
+    // SDK 停止推帧后，最后一帧仍留在窗口表面，SDK 不会主动擦除；
+    // 强制 Qt 重绘，用黑底（qss #bigView）覆盖残留帧。
+    m_bigView->repaint();
+}
+
 void MainWindow::setStatus(const QString& text)
 {
     m_status->setText(text);

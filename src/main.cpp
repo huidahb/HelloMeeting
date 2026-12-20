@@ -89,6 +89,10 @@ int main(int argc, char* argv[])
                              window.setStatus(QStringLiteral("恢复远端视频失败：%1").arg(engine.lastError()));
                          }
                      });
+    // 摄像头状态：共享开始时记住、结束后恢复（共享与摄像头互斥）
+    bool cameraMuted = true;             // 当前摄像头是否关闭（入会默认关闭）
+    bool cameraMutedBeforeShare = true;  // 共享前的摄像头关闭状态快照
+
     // 麦克风 / 摄像头开关：UI 信号 -> 引擎设备开关（muted=true 即关闭设备）
     QObject::connect(&window, &MainWindow::micMuteRequested, &engine,
                      [&engine, &window](bool muted) {
@@ -98,19 +102,26 @@ int main(int argc, char* argv[])
                              window.setStatus(QStringLiteral("麦克风切换失败：%1").arg(engine.lastError()));
                      });
     QObject::connect(&window, &MainWindow::cameraMuteRequested, &engine,
-                     [&engine, &window](bool muted) {
+                     [&engine, &window, &cameraMuted](bool muted) {
                          if (!engine.enableLocalVideo(!muted)) {
                              window.setStatus(QStringLiteral("摄像头切换失败：%1").arg(engine.lastError()));
                              return;
                          }
-                         // 重新打开时恢复本地预览（重复调用无害）
-                         if (!muted)
+                         cameraMuted = muted;
+                         if (!muted) {
+                             // 打开摄像头：重新绑定渲染并启动预览
                              engine.startLocalPreview(reinterpret_cast<void*>(window.localVideoWinId()));
+                         } else {
+                             // 关闭摄像头：停预览 + 解绑渲染 + 重绘清屏（否则定格画面残留）
+                             engine.stopLocalPreview();
+                             engine.clearLocalView();
+                             window.clearLocalVideo();
+                         }
                          window.setStatus(muted ? QStringLiteral("摄像头已关闭") : QStringLiteral("摄像头已打开"));
                      });
     // 屏幕共享：点「共享屏幕」→ 弹源选择框 → 开始共享
     QObject::connect(&window, &MainWindow::shareScreenRequested, &engine,
-                     [&window, &engine]() {
+                     [&window, &engine, &cameraMuted, &cameraMutedBeforeShare]() {
                          const auto sources = engine.screenSources();
                          QStringList items;
                          items.reserve(sources.size());
@@ -136,15 +147,46 @@ int main(int argc, char* argv[])
                          if (engine.startScreenShare(src.id, isWindow)) {
                              window.setSharing(true);
                              window.setStatus(QStringLiteral("已开始共享：%1").arg(src.name));
+
+                             // 记住共享前摄像头状态；共享与摄像头互斥，共享期间关闭摄像头并禁用按钮
+                             cameraMutedBeforeShare = cameraMuted;
+                             if (!cameraMuted) {
+                                 engine.enableLocalVideo(false);
+                                 engine.stopLocalPreview();   // 同步停掉摄像头预览，保持状态对称
+                                 cameraMuted = true;
+                                 window.setCameraMuted(true);
+                             }
+                             window.setCameraButtonEnabled(false);
+                             // 本地大画面切换到屏幕共享流（含启动屏幕流预览）
+                             engine.startLocalPreview(reinterpret_cast<void*>(window.localVideoWinId()), true);
                          } else {
                              window.setStatus(QStringLiteral("共享失败：%1").arg(engine.lastError()));
                          }
                      });
     QObject::connect(&window, &MainWindow::stopShareRequested, &engine,
-                     [&window, &engine]() {
+                     [&window, &engine, &cameraMuted, &cameraMutedBeforeShare]() {
                          if (engine.stopScreenShare()) {
                              window.setSharing(false);
                              window.setStatus(QStringLiteral("已停止共享"));
+
+                             // 停屏幕流预览，渲染切回摄像头源（只绑定、不启动预览，
+                             // 避免无参 startPreview 把摄像头重新打开）
+                             engine.stopLocalPreview(true);
+                             engine.bindLocalView(reinterpret_cast<void*>(window.localVideoWinId()));
+
+                             // 恢复共享前摄像头状态
+                             if (!cameraMutedBeforeShare) {
+                                 engine.enableLocalVideo(true);
+                                 engine.startLocalPreview(reinterpret_cast<void*>(window.localVideoWinId()));
+                                 cameraMuted = false;
+                                 window.setCameraMuted(false);
+                             } else {
+                                 // 兜底：确保摄像头保持关闭（防停止屏幕采集后采集被意外重开）
+                                 engine.enableLocalVideo(false);
+                                 // 共享残帧还在窗口表面，强制重绘用黑底覆盖
+                                 window.clearLocalVideo();
+                             }
+                             window.setCameraButtonEnabled(true);
                          } else {
                              window.setStatus(QStringLiteral("停止共享失败：%1").arg(engine.lastError()));
                          }
@@ -156,10 +198,10 @@ int main(int argc, char* argv[])
         return app.exec();
     }
 
-    // 启动本地摄像头预览。失败不中止：音频通话仍可用。
-    const bool previewOk = engine.startLocalPreview(reinterpret_cast<void*>(window.localVideoWinId()));
+    // 绑定本地渲染窗口（不启动预览：入会默认关摄像头，画面保持黑屏）
+    const bool previewOk = engine.bindLocalView(reinterpret_cast<void*>(window.localVideoWinId()));
     if (!previewOk)
-        window.setStatus(QStringLiteral("本地预览启动失败 —— %1（不影响音频通话）")
+        window.setStatus(QStringLiteral("本地视频绑定失败 —— %1（不影响音频通话）")
                              .arg(engine.lastError()));
 
     // 入会默认关闭麦克风与摄像头（设备级）：不采集、灯灭，用户手动开启才生效。
@@ -175,7 +217,7 @@ int main(int argc, char* argv[])
                                             .arg(joinedUid)
                                             .arg(elapsedMs);
                          if (!previewOk)
-                             text += QStringLiteral("；本地预览失败：%1").arg(engine.lastError());
+                             text += QStringLiteral("；本地视频绑定失败：%1").arg(engine.lastError());
                          window.setStatus(text);
                      });
 

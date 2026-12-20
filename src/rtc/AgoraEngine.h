@@ -27,8 +27,16 @@ public:
     // 加入频道。调试模式下 token 可留空；安全模式必须填。
     bool joinChannel(const QString& channel, const QString& token, std::uint32_t uid);
 
-    // 启动本地摄像头预览，把画面渲染到 hwnd 指定的窗口。
-    bool startLocalPreview(void* hwnd);
+    // 启动本地预览渲染到 hwnd。screen=true 预览本地屏幕共享流（需先 startScreenShare），
+    // 否则预览摄像头（会启动摄像头采集）。
+    bool startLocalPreview(void* hwnd, bool screen = false);
+
+    // 只把渲染窗口绑定到本地视频源，不启动预览。
+    // 用于"摄像头保持关闭但要切回摄像头渲染"的场景（停止共享后恢复黑屏画面）。
+    bool bindLocalView(void* hwnd, bool screen = false);
+
+    // 解除本地渲染绑定（画面清空，露出窗口底色）。关闭摄像头时调用，清除定格画面。
+    void clearLocalView();
 
     // 把远端用户 uid 的视频画面渲染到 hwnd 指定的窗口。
     bool setupRemoteVideo(std::uint32_t uid, void* hwnd);
@@ -36,8 +44,8 @@ public:
     // 取消远端视频渲染（画面清空，露出窗口底色）。远端关闭摄像头时调用。
     bool clearRemoteVideo(std::uint32_t uid);
 
-    // 停止本地预览。离开频道或析构前调用。
-    void stopLocalPreview();
+    // 停止本地预览。screen=true 停止屏幕流预览，否则停止摄像头预览。离开频道或析构前调用。
+    void stopLocalPreview(bool screen = false);
 
     // 启用/禁用本地麦克风设备。false 时停止采集，远端也听不到。
     bool enableLocalAudio(bool enabled);

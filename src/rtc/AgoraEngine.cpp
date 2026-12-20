@@ -60,7 +60,8 @@ AgoraEngine::AgoraEngine(QObject* parent)
 AgoraEngine::~AgoraEngine()
 {
     leaveChannel();
-    stopLocalPreview();
+    stopLocalPreview();        // 停摄像头预览
+    stopLocalPreview(true);    // 停屏幕流预览（共享中退出程序时兜底）
 
     if (m_engine) {
         m_engine->release();
@@ -110,6 +111,17 @@ bool AgoraEngine::init(const QString& appId)
     }
 
     m_engine->enableAudio();    // 开启音频模块
+    // 开启视频模块。注意：enableVideo 会重置本地摄像头采集开关（重新开启采集），
+    // 因此只在这里调用一次，之后任何切换渲染源的场景都不得再调。
+    const int vrc = m_engine->enableVideo();
+    if (vrc < 0) {
+        m_lastError = QStringLiteral("enableVideo 失败，错误码 %1").arg(vrc);
+        m_engine->release();
+        m_engine = nullptr;
+        delete m_handler;
+        m_handler = nullptr;
+        return false;
+    }
     return true;
 }
 
@@ -140,7 +152,24 @@ bool AgoraEngine::joinChannel(const QString& channel, const QString& token, std:
     return true;
 }
 
-bool AgoraEngine::startLocalPreview(void* hwnd)
+bool AgoraEngine::startLocalPreview(void* hwnd, bool screen)
+{
+    if (!bindLocalView(hwnd, screen))
+        return false;
+
+    // 启动对应源的本地预览：屏幕流预览必须用带源参数的 startPreview（官方 API），
+    // 否则无参版本默认只预览摄像头。
+    const auto source = screen ? rtc::VIDEO_SOURCE_SCREEN_PRIMARY : rtc::VIDEO_SOURCE_CAMERA_PRIMARY;
+    const int prc = m_engine->startPreview(source);
+    if (prc < 0) {
+        m_lastError = QStringLiteral("startPreview 失败，错误码 %1").arg(prc);
+        return false;
+    }
+
+    return true;
+}
+
+bool AgoraEngine::bindLocalView(void* hwnd, bool screen)
 {
     if (!m_engine) {
         m_lastError = QStringLiteral("引擎尚未初始化");
@@ -152,13 +181,13 @@ bool AgoraEngine::startLocalPreview(void* hwnd)
         return false;
     }
 
-    //先开视频模块，再绑定窗口，最后启动预览。
-    m_engine->enableVideo();
-
+    // 视频模块已在 init 中开启，这里只绑定渲染窗口（不得再调 enableVideo，避免重置摄像头采集开关）
     rtc::VideoCanvas canvas;
     canvas.uid = 0;                              // 0 表示本地预览，而非远端 uid
-    canvas.view = hwnd;                          
+    canvas.view = hwnd;
     canvas.renderMode = media::base::RENDER_MODE_HIDDEN;  // 等比填充，超出部分裁切
+    // 本地渲染源：共享期间切到屏幕流，其余时间渲染摄像头
+    canvas.sourceType = screen ? rtc::VIDEO_SOURCE_SCREEN_PRIMARY : rtc::VIDEO_SOURCE_CAMERA_PRIMARY;
 
     const int rc = m_engine->setupLocalVideo(canvas);
     if (rc < 0) {
@@ -166,19 +195,28 @@ bool AgoraEngine::startLocalPreview(void* hwnd)
         return false;
     }
 
-    const int prc = m_engine->startPreview();
-    if (prc < 0) {
-        m_lastError = QStringLiteral("startPreview 失败，错误码 %1（请检查摄像头）").arg(prc);
-        return false;
-    }
-
     return true;
 }
 
-void AgoraEngine::stopLocalPreview()
+void AgoraEngine::clearLocalView()
 {
-    if (m_engine)
-        m_engine->stopPreview();
+    if (!m_engine)
+        return;
+
+    // 官方支持：view 传空即解除本地渲染绑定，画面清空露出窗口底色
+    rtc::VideoCanvas canvas;
+    canvas.uid = 0;
+    canvas.view = nullptr;
+    m_engine->setupLocalVideo(canvas);
+}
+
+void AgoraEngine::stopLocalPreview(bool screen)
+{
+    if (!m_engine)
+        return;
+
+    const auto source = screen ? rtc::VIDEO_SOURCE_SCREEN_PRIMARY : rtc::VIDEO_SOURCE_CAMERA_PRIMARY;
+    m_engine->stopPreview(source);
 }
 
 bool AgoraEngine::setupRemoteVideo(std::uint32_t uid, void* hwnd)
