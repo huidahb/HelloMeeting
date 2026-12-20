@@ -15,7 +15,8 @@ JoinDialog::JoinDialog(const QString& defaultChannel, QWidget* parent)
     m_channelEdit->setPlaceholderText(QStringLiteral("输入频道号"));
 
     m_uidEdit = new QLineEdit(this);
-    m_uidEdit->setPlaceholderText(QStringLiteral("留空 = 服务器随机分配"));
+    m_uidEdit->setPlaceholderText(QStringLiteral("留空随机分配（推荐）"));
+    m_uidEdit->setMinimumWidth(180);   // 占位文字较长，加宽防止截断
 
     auto* form = new QFormLayout;
     form->addRow(QStringLiteral("频道号"), m_channelEdit);
