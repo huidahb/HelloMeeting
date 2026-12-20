@@ -13,7 +13,7 @@ class IRtcEngine;
 }
 
 // 声网引擎封装。UI 层只与本类交互，不接触任何 SDK 类型。
-// 职责：创建 / 初始化 / 本地预览 / 远端渲染 / 加入频道 / 离开频道 / 静音开关 / 屏幕共享 / 销毁。
+// 职责：创建 / 初始化 / 本地预览 / 远端渲染 / 加入频道 / 离开频道 / 麦克风摄像头开关 / 屏幕共享 / 销毁。
 class AgoraEngine : public QObject
 {
     Q_OBJECT
@@ -36,11 +36,11 @@ public:
     // 停止本地预览。离开频道或析构前调用。
     void stopLocalPreview();
 
-    // 静音/恢复本地麦克风。mute=true 时不把音频发给远端（麦克风仍采集）。
-    bool muteLocalAudio(bool mute);
+    // 启用/禁用本地麦克风设备。false 时停止采集，远端也听不到。
+    bool enableLocalAudio(bool enabled);
 
-    // 停止/恢复发布本地摄像头画面。mute=true 时远端看不到，本地预览仍显示。
-    bool muteLocalVideo(bool mute);
+    // 启用/禁用本地摄像头设备。false 时停止采集（摄像头灯灭），本地预览黑屏。
+    bool enableLocalVideo(bool enabled);
 
     // 可共享的屏幕 / 窗口源信息
     struct ScreenSourceInfo {

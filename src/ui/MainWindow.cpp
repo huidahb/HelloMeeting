@@ -102,6 +102,16 @@ void MainWindow::setSharing(bool sharing)
     m_bottomBar->setSharing(sharing);
 }
 
+void MainWindow::setMicMuted(bool muted)
+{
+    m_bottomBar->setMicMuted(muted);
+}
+
+void MainWindow::setCameraMuted(bool muted)
+{
+    m_bottomBar->setCameraMuted(muted);
+}
+
 void MainWindow::setStatus(const QString& text)
 {
     m_status->setText(text);

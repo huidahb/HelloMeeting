@@ -210,31 +210,31 @@ QString AgoraEngine::sdkVersion() const
     return QString::fromUtf8(version ? version : "");
 }
 
-bool AgoraEngine::muteLocalAudio(bool mute)
+bool AgoraEngine::enableLocalAudio(bool enabled)
 {
     if (!m_engine) {
         m_lastError = QStringLiteral("引擎尚未初始化");
         return false;
     }
 
-    const int rc = m_engine->muteLocalAudioStream(mute);
+    const int rc = m_engine->enableLocalAudio(enabled);
     if (rc < 0) {
-        m_lastError = QStringLiteral("muteLocalAudioStream 失败，错误码 %1").arg(rc);
+        m_lastError = QStringLiteral("enableLocalAudio 失败，错误码 %1").arg(rc);
         return false;
     }
     return true;
 }
 
-bool AgoraEngine::muteLocalVideo(bool mute)
+bool AgoraEngine::enableLocalVideo(bool enabled)
 {
     if (!m_engine) {
         m_lastError = QStringLiteral("引擎尚未初始化");
         return false;
     }
 
-    const int rc = m_engine->muteLocalVideoStream(mute);
+    const int rc = m_engine->enableLocalVideo(enabled);
     if (rc < 0) {
-        m_lastError = QStringLiteral("muteLocalVideoStream 失败，错误码 %1").arg(rc);
+        m_lastError = QStringLiteral("enableLocalVideo 失败，错误码 %1").arg(rc);
         return false;
     }
     return true;

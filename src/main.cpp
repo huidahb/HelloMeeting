@@ -76,20 +76,24 @@ int main(int argc, char* argv[])
                          window.removeRemoteView(uid);
                          window.setStatus(QStringLiteral("远端用户 %1 已离开").arg(uid));
                      });
-    // 麦克风 / 摄像头开关：UI 信号 -> 引擎 mute 调用
+    // 麦克风 / 摄像头开关：UI 信号 -> 引擎设备开关（muted=true 即关闭设备）
     QObject::connect(&window, &MainWindow::micMuteRequested, &engine,
                      [&engine, &window](bool muted) {
-                         if (engine.muteLocalAudio(muted))
-                             window.setStatus(muted ? QStringLiteral("已静音") : QStringLiteral("已取消静音"));
+                         if (engine.enableLocalAudio(!muted))
+                             window.setStatus(muted ? QStringLiteral("麦克风已关闭") : QStringLiteral("麦克风已开启"));
                          else
-                             window.setStatus(QStringLiteral("静音切换失败：%1").arg(engine.lastError()));
+                             window.setStatus(QStringLiteral("麦克风切换失败：%1").arg(engine.lastError()));
                      });
     QObject::connect(&window, &MainWindow::cameraMuteRequested, &engine,
                      [&engine, &window](bool muted) {
-                         if (engine.muteLocalVideo(muted))
-                             window.setStatus(muted ? QStringLiteral("已关闭摄像头") : QStringLiteral("已打开摄像头"));
-                         else
+                         if (!engine.enableLocalVideo(!muted)) {
                              window.setStatus(QStringLiteral("摄像头切换失败：%1").arg(engine.lastError()));
+                             return;
+                         }
+                         // 重新打开时恢复本地预览（重复调用无害）
+                         if (!muted)
+                             engine.startLocalPreview(reinterpret_cast<void*>(window.localVideoWinId()));
+                         window.setStatus(muted ? QStringLiteral("摄像头已关闭") : QStringLiteral("摄像头已打开"));
                      });
     // 屏幕共享：点「共享屏幕」→ 弹源选择框 → 开始共享
     QObject::connect(&window, &MainWindow::shareScreenRequested, &engine,
@@ -144,6 +148,12 @@ int main(int argc, char* argv[])
     if (!previewOk)
         window.setStatus(QStringLiteral("本地预览启动失败 —— %1（不影响音频通话）")
                              .arg(engine.lastError()));
+
+    // 入会默认关闭麦克风与摄像头（设备级）：不采集、灯灭，用户手动开启才生效。
+    engine.enableLocalAudio(false);
+    engine.enableLocalVideo(false);
+    window.setMicMuted(true);
+    window.setCameraMuted(true);
 
     QObject::connect(&engine, &AgoraEngine::joinSucceeded, &window,
                      [&window, &engine, channel, previewOk](std::uint32_t joinedUid, int elapsedMs) {

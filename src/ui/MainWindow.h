@@ -25,6 +25,8 @@ public:
 public slots:
     void setStatus(const QString& text);
     void setSharing(bool sharing);           // 更新共享按钮状态（由装配层调用）
+    void setMicMuted(bool muted);            // 同步底部栏麦克风按钮状态（由装配层调用）
+    void setCameraMuted(bool muted);         // 同步底部栏摄像头按钮状态（由装配层调用）
 
 signals:
     void micMuteRequested(bool muted);
