@@ -1,9 +1,8 @@
-#pragma once
+﻿#pragma once
 
 #include <QWidget>
 
-// 无边框窗口基类：去掉系统标题栏和边框，并自己实现"鼠标拖到边缘可拉伸窗口"。
-// 子类继承本类即可获得可拖拽缩放的 Frameless 窗口。
+// 无边框窗口基类：支持鼠标拖到窗口边缘拉伸
 class FramelessWindow : public QWidget
 {
     Q_OBJECT
@@ -11,9 +10,12 @@ public:
     explicit FramelessWindow(QWidget* parent = nullptr);
 
 protected:
-    // 拦截 Windows 的 WM_NCHITTEST 消息，把鼠标落在窗口边缘的命中改成"拉伸"。
-    bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
+    void childEvent(QChildEvent* event) override;                      // 子控件统一挂事件过滤器 + 鼠标追踪
+    bool eventFilter(QObject* watched, QEvent* event) override;        // 边缘光标提示与边缘拉伸
 
 private:
-    static constexpr int kBorderWidth = 5;  // 边缘可拖拽宽度（像素）
+    Qt::Edges hitEdges(const QPoint& windowPos) const;                 // 窗口坐标 -> 命中的边缘
+    static Qt::CursorShape cursorForEdges(Qt::Edges edges);            // 边缘组合 -> 方向箭头光标
+
+    static constexpr int kBorderWidth = 8;                             // 边缘热区宽度（逻辑像素）
 };
