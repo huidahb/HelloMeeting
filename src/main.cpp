@@ -12,6 +12,7 @@
 #include "ui/JoinDialog.h"
 #include "ui/MainWindow.h"
 #include "ui/ShareDialog.h"
+#include "ui/ShareNoticeBar.h"
 
 namespace {
 
@@ -68,6 +69,10 @@ int main(int argc, char* argv[])
 
     MainWindow window;
     window.show();
+
+    // 共享屏幕期间的悬浮提示条（主窗口最小化时的提示与操作入口）
+    ShareNoticeBar noticeBar;
+    QObject::connect(&noticeBar, &ShareNoticeBar::stopRequested, &window, &MainWindow::stopShareRequested);
 
     // 装配层：只接收引擎的状态信号
     AgoraEngine engine;
@@ -135,7 +140,7 @@ int main(int argc, char* argv[])
                      });
     // 屏幕共享：点「共享屏幕」→ 弹源选择框 → 开始共享
     QObject::connect(&window, &MainWindow::shareScreenRequested, &engine,
-                     [&window, &engine, &cameraMuted, &cameraMutedBeforeShare]() {
+                     [&window, &engine, &noticeBar, &cameraMuted, &cameraMutedBeforeShare]() {
                          const auto sources = engine.screenSources();   // 引擎已过滤噪音窗口
 
                          // 按屏幕 / 应用窗口分组，列表项 = 标题 + 缩略图；源数组与列表同步，选中后映射回源
@@ -183,12 +188,19 @@ int main(int argc, char* argv[])
                              window.setCameraButtonEnabled(false);
                              // 本地大画面切换到屏幕共享流（含启动屏幕流预览）
                              engine.startLocalPreview(reinterpret_cast<void*>(window.localVideoWinId()), true);
+
+                             // 共享整个屏幕时：最小化主窗口（腾讯会议同款），屏幕画面里没有自己，
+                             // 避免无限镜嵌套；同时显示悬浮提示条，作为提示与停止入口
+                             if (!isWindow) {
+                                 window.showMinimized();
+                                 noticeBar.showNotice(QStringLiteral("你正在共享屏幕：%1").arg(src.name));
+                             }
                          } else {
                              window.setStatus(QStringLiteral("共享失败：%1").arg(engine.lastError()));
                          }
                      });
     QObject::connect(&window, &MainWindow::stopShareRequested, &engine,
-                     [&window, &engine, &cameraMuted, &cameraMutedBeforeShare]() {
+                     [&window, &engine, &noticeBar, &cameraMuted, &cameraMutedBeforeShare]() {
                          if (engine.stopScreenShare()) {
                              window.setSharing(false);
                              window.setStatus(QStringLiteral("已停止共享"));
@@ -211,6 +223,12 @@ int main(int argc, char* argv[])
                                  window.clearLocalVideo();
                              }
                              window.setCameraButtonEnabled(true);
+
+                             // 隐藏悬浮条，恢复主窗口（共享屏幕时被最小化）
+                             noticeBar.hideNotice();
+                             window.showNormal();
+                             window.raise();
+                             window.activateWindow();
                          } else {
                              window.setStatus(QStringLiteral("停止共享失败：%1").arg(engine.lastError()));
                          }

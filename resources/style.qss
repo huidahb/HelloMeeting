@@ -85,3 +85,24 @@
     color: #888888;
     font-size: 12px;
 }
+
+/* ---------- 共享悬浮提示条 ---------- */
+#shareNoticeBar {
+    background-color: rgb(45, 45, 45);
+    border-radius: 8px;
+}
+#shareNoticeText {
+    color: #BDC8E2;
+    font-size: 13px;
+}
+#shareNoticeStop {
+    background-color: rgb(230, 80, 80);
+    color: white;
+    border: none;
+    border-radius: 4px;
+    padding: 4px 12px;
+    font-size: 12px;
+}
+#shareNoticeStop:hover {
+    background-color: rgb(250, 100, 100);
+}

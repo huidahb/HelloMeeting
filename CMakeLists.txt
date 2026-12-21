@@ -23,6 +23,8 @@ qt_add_executable(HelloMeeting
     src/ui/MainWindow.cpp
     src/ui/ShareDialog.h
     src/ui/ShareDialog.cpp
+    src/ui/ShareNoticeBar.h
+    src/ui/ShareNoticeBar.cpp
     src/ui/FramelessWindow.h
     src/ui/FramelessWindow.cpp
     src/ui/TitleBar.h

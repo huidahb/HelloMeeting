@@ -1,5 +1,7 @@
 ﻿#include "AgoraEngine.h"
 
+#include <QCoreApplication>
+#include <QDir>
 #include <QStringList>
 
 #include "AgoraBase.h"
@@ -29,6 +31,16 @@ QImage thumbnailToImage(const rtc::ThumbImageBuffer& thumb)
                static_cast<int>(thumb.width), static_cast<int>(thumb.height),
                static_cast<int>(thumb.width) * 4, QImage::Format_RGB32);
     return img.copy();   // 深拷贝：SDK 内存随列表释放
+}
+
+// 窗口是否属于本程序：共享自己的窗口时，画面会无限嵌套（无限镜），必须过滤
+bool isSelfWindow(const char* processPath)
+{
+    if (!processPath || !*processPath)
+        return false;
+    const QString self = QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
+    const QString proc = QDir::toNativeSeparators(QString::fromUtf8(processPath));
+    return proc.compare(self, Qt::CaseInsensitive) == 0;
 }
 
 }  // namespace
@@ -359,12 +371,14 @@ QVector<AgoraEngine::ScreenSourceInfo> AgoraEngine::screenSources() const
         if (title.trimmed().isEmpty())
             title = QString::fromUtf8(info.sourceName ? info.sourceName : "");
 
-        // 过滤：空标题、最小化窗口（共享出去是黑屏）、系统覆盖层黑名单
+        // 过滤：空标题、最小化窗口（共享出去是黑屏）、系统覆盖层黑名单、本程序窗口
         if (title.trimmed().isEmpty())
             continue;
         if (info.minimizeWindow)
             continue;
         if (kNoShareWindowTitles.contains(title))
+            continue;
+        if (isSelfWindow(info.processPath))
             continue;
 
         ScreenSourceInfo item;
