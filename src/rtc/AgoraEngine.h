@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <QByteArray>
+#include <QImage>
 #include <QObject>
 #include <QString>
 #include <QVector>
@@ -59,6 +60,7 @@ public:
         Type type = Type::Screen;
         std::int64_t id = 0;
         QString name;
+        QImage thumbnail;   // 源缩略图（未抓到则为空图）
     };
 
     // 枚举可共享的屏幕和窗口

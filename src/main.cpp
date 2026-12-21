@@ -1,6 +1,10 @@
 ﻿#include <QApplication>
 #include <QDir>
 #include <QFile>
+#include <QIcon>
+#include <QPair>
+#include <QPixmap>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QStringList>
 
@@ -24,6 +28,16 @@ QSettings loadConfig()
         return QSettings(besideExe, QSettings::IniFormat);
 
     return QSettings(QDir::currentPath() + QStringLiteral("/config/agora.ini"), QSettings::IniFormat);
+}
+
+// 屏幕源名友好化："\\DISPLAY1" -> "显示器 1"；解析不出数字则用原名
+QString friendlyScreenName(const QString& raw)
+{
+    static const QRegularExpression re(QStringLiteral("DISPLAY(\\d+)"));
+    const auto match = re.match(raw);
+    if (match.hasMatch())
+        return QStringLiteral("显示器 %1").arg(match.captured(1).toInt());
+    return raw;
 }
 
 }  // namespace
@@ -122,28 +136,38 @@ int main(int argc, char* argv[])
     // 屏幕共享：点「共享屏幕」→ 弹源选择框 → 开始共享
     QObject::connect(&window, &MainWindow::shareScreenRequested, &engine,
                      [&window, &engine, &cameraMuted, &cameraMutedBeforeShare]() {
-                         const auto sources = engine.screenSources();
-                         QStringList items;
-                         items.reserve(sources.size());
+                         const auto sources = engine.screenSources();   // 引擎已过滤噪音窗口
+
+                         // 按屏幕 / 应用窗口分组，列表项 = 标题 + 缩略图；源数组与列表同步，选中后映射回源
+                         QList<QPair<QString, QIcon>> screens;
+                         QList<QPair<QString, QIcon>> windows;
+                         QVector<AgoraEngine::ScreenSourceInfo> screenSrcs;
+                         QVector<AgoraEngine::ScreenSourceInfo> windowSrcs;
                          for (const auto& s : sources) {
-                             const QString prefix =
-                                 (s.type == AgoraEngine::ScreenSourceInfo::Type::Screen)
-                                     ? QStringLiteral("屏幕：")
-                                     : QStringLiteral("窗口：");
-                             items << prefix + s.name;
+                             const QIcon icon(QPixmap::fromImage(s.thumbnail));
+                             if (s.type == AgoraEngine::ScreenSourceInfo::Type::Screen) {
+                                 screenSrcs.append(s);
+                                 screens.append(qMakePair(friendlyScreenName(s.name), icon));
+                             } else {
+                                 windowSrcs.append(s);
+                                 windows.append(qMakePair(s.name, icon));
+                             }
                          }
 
-                         ShareDialog dialog(items);
+                         ShareDialog dialog(screens, windows);
                          if (dialog.exec() != QDialog::Accepted)
                              return;
 
-                         const int idx = dialog.selectedIndex();
-                         if (idx < 0 || idx >= sources.size())
+                         const auto kind = dialog.selectedKind();
+                         const int row = dialog.selectedRow();
+                         if (row < 0)
                              return;
 
-                         const auto& src = sources[idx];
+                         const auto& src = (kind == ShareDialog::SourceKind::Screen)
+                                               ? screenSrcs[row]
+                                               : windowSrcs[row];
                          const bool isWindow =
-                             (src.type == AgoraEngine::ScreenSourceInfo::Type::Window);
+                             (kind == ShareDialog::SourceKind::Window);
                          if (engine.startScreenShare(src.id, isWindow)) {
                              window.setSharing(true);
                              window.setStatus(QStringLiteral("已开始共享：%1").arg(src.name));

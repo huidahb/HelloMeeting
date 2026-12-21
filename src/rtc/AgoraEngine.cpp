@@ -1,10 +1,37 @@
 ﻿#include "AgoraEngine.h"
 
+#include <QStringList>
+
 #include "AgoraBase.h"
 #include "AgoraMediaBase.h"
 #include "IAgoraRtcEngine.h"
 
 using namespace agora;
+
+namespace {
+
+// 系统覆盖层窗口黑名单（共享无意义，不展示在列表里）
+const QStringList kNoShareWindowTitles = {
+    QStringLiteral("NVIDIA GeForce Overlay"),
+    QStringLiteral("Program Manager"),   // Windows 桌面程序管理窗口
+};
+
+// SDK 缩略图 buffer（ARGB 字节序）转 QImage。
+// 深拷贝脱离 SDK 内存（list->release() 后失效）；用 Format_RGB32 忽略 alpha 字节，
+// 防止 SDK 未写 alpha（全 0）时缩略图整体透明发黑。
+QImage thumbnailToImage(const rtc::ThumbImageBuffer& thumb)
+{
+    if (!thumb.buffer || thumb.width == 0 || thumb.height == 0
+        || thumb.length < thumb.width * thumb.height * 4)
+        return QImage();
+
+    QImage img(reinterpret_cast<const uchar*>(thumb.buffer),
+               static_cast<int>(thumb.width), static_cast<int>(thumb.height),
+               static_cast<int>(thumb.width) * 4, QImage::Format_RGB32);
+    return img.copy();   // 深拷贝：SDK 内存随列表释放
+}
+
+}  // namespace
 
 
 // 事件回调：SDK 在内部线程触发，这里只做转发。
@@ -315,8 +342,8 @@ QVector<AgoraEngine::ScreenSourceInfo> AgoraEngine::screenSources() const
     if (!m_engine)
         return result;
 
-    // 缩略图尺寸传 0，不抓缩略图，只要名称和 ID
-    SIZE thumb = {0, 0};    // Windows 原生 SIZE（cx、cy）
+    // 缩略图目标尺寸：最长边 200（16:9 屏幕约为 200x112）；图标不抓，传 0
+    SIZE thumb = {200, 200};
     SIZE icon = {0, 0};
     rtc::IScreenCaptureSourceList* list = m_engine->getScreenCaptureSources(thumb, icon, true);
     if (!list)
@@ -326,12 +353,27 @@ QVector<AgoraEngine::ScreenSourceInfo> AgoraEngine::screenSources() const
     result.reserve(static_cast<int>(count));
     for (unsigned int i = 0; i < count; ++i) {
         const rtc::ScreenCaptureSourceInfo info = list->getSourceInfo(i);
+
+        // 显示名优先用窗口标题，屏幕源标题为空时回退到源名
+        QString title = QString::fromUtf8(info.sourceTitle ? info.sourceTitle : "");
+        if (title.trimmed().isEmpty())
+            title = QString::fromUtf8(info.sourceName ? info.sourceName : "");
+
+        // 过滤：空标题、最小化窗口（共享出去是黑屏）、系统覆盖层黑名单
+        if (title.trimmed().isEmpty())
+            continue;
+        if (info.minimizeWindow)
+            continue;
+        if (kNoShareWindowTitles.contains(title))
+            continue;
+
         ScreenSourceInfo item;
         item.type = (info.type == rtc::ScreenCaptureSourceType_Screen)
                         ? ScreenSourceInfo::Type::Screen
                         : ScreenSourceInfo::Type::Window;
         item.id = info.sourceId;
-        item.name = QString::fromUtf8(info.sourceName ? info.sourceName : "");
+        item.name = title;
+        item.thumbnail = thumbnailToImage(info.thumbImage);
         result.append(item);
     }
     list->release();

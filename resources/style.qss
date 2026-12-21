@@ -73,3 +73,15 @@
     color: #9aa0a6;
     font-size: 13px;
 }
+
+/* ---------- 共享选择弹窗 ---------- */
+#shareGroupTitle {
+    font-size: 14px;
+    font-weight: bold;
+    color: #333333;
+    margin-top: 4px;
+}
+#shareHint {
+    color: #888888;
+    font-size: 12px;
+}
