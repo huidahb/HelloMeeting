@@ -5,3 +5,5 @@ third_party/agora/
 config/agora.ini
 CMakeUserPresets.json
 *.user
+release/
+
