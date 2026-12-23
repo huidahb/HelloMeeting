@@ -82,6 +82,42 @@ public:
             emit m_owner->remoteCameraToggled(uid, false);
     }
 
+    // 连接状态变化：翻译成语义信号，UI 只关心"重连中/中断/恢复/失败/断开"
+    void onConnectionStateChanged(rtc::CONNECTION_STATE_TYPE state,
+                                  rtc::CONNECTION_CHANGED_REASON_TYPE reason) override
+    {
+        Q_UNUSED(reason)
+        switch (state) {
+        case rtc::CONNECTION_STATE_RECONNECTING:
+            emit m_owner->connectionReconnecting();
+            break;
+        case rtc::CONNECTION_STATE_CONNECTED:
+            emit m_owner->connectionRecovered();
+            break;
+        case rtc::CONNECTION_STATE_FAILED:
+            emit m_owner->connectionFailed();
+            break;
+        case rtc::CONNECTION_STATE_DISCONNECTED:
+            emit m_owner->connectionDisconnected();
+            break;
+        default:
+            break;
+        }
+    }
+
+    // 断线后 10 秒内未能重新入会（SDK 仍在继续尝试重连）
+    void onConnectionLost() override
+    {
+        emit m_owner->connectionLost();
+    }
+
+    // SDK 自动重连成功并重新入会
+    void onRejoinChannelSuccess(const char* channel, rtc::uid_t uid, int elapsed) override
+    {
+        Q_UNUSED(channel)
+        emit m_owner->rejoinSucceeded(uid, elapsed);
+    }
+
     void onError(int err, const char* msg) override
     {
         emit m_owner->errorOccurred(err, QString::fromUtf8(msg ? msg : ""));
@@ -94,6 +130,14 @@ private:
 AgoraEngine::AgoraEngine(QObject* parent)
     : QObject(parent)
 {
+    // 手动重连的时序（官方要求）：leaveChannel 后必须等 SDK 报告 DISCONNECTED
+    // 才能重新 joinChannel，否则会返回 -17（入会被拒）。
+    connect(this, &AgoraEngine::connectionDisconnected, this, [this]() {
+        if (!m_pendingRejoin)
+            return;
+        m_pendingRejoin = false;
+        joinChannel(QString::fromUtf8(m_channel), QString::fromUtf8(m_token), m_uid);
+    });
 }
 
 AgoraEngine::~AgoraEngine()
@@ -173,6 +217,7 @@ bool AgoraEngine::joinChannel(const QString& channel, const QString& token, std:
 
     m_channel = channel.toUtf8();
     m_token = token.toUtf8();
+    m_uid = uid;    // 保存入会参数，供手动重连重放
 
     //设置频道属性：通信模式、主播角色、发布音频轨道、订阅音频轨道等
     rtc::ChannelMediaOptions options;
@@ -440,5 +485,18 @@ bool AgoraEngine::stopScreenShare()
         m_lastError = QStringLiteral("恢复摄像头发布失败");
         return false;
     }
+    return true;
+}
+
+bool AgoraEngine::rejoinChannel()
+{
+    if (!m_engine || m_channel.isEmpty()) {
+        m_lastError = QStringLiteral("无可用的入会参数，无法重连");
+        return false;
+    }
+
+    // 官方时序：先 leave，等 DISCONNECTED 回调（构造函数里 self-connect）再自动 join
+    m_pendingRejoin = true;
+    leaveChannel();
     return true;
 }

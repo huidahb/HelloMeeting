@@ -2,11 +2,14 @@
 #include <QDir>
 #include <QFile>
 #include <QIcon>
+#include <QMessageBox>
 #include <QPair>
 #include <QPixmap>
+#include <QPushButton>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QStringList>
+#include <QTimer>
 
 #include "rtc/AgoraEngine.h"
 #include "ui/JoinDialog.h"
@@ -231,6 +234,60 @@ int main(int argc, char* argv[])
                              window.activateWindow();
                          } else {
                              window.setStatus(QStringLiteral("停止共享失败：%1").arg(engine.lastError()));
+                         }
+                     });
+
+    // 断线重连：SDK 自动重连，这里负责提示用户；超过 15 秒未恢复则弹窗提供手动重连入口
+    bool reconnecting = false;   // 是否处于"已提示正在重连"的状态
+    QTimer reconnectTimer;
+    reconnectTimer.setSingleShot(true);
+    reconnectTimer.setInterval(15000);
+
+    QObject::connect(&engine, &AgoraEngine::connectionReconnecting, &window,
+                     [&window, &reconnecting, &reconnectTimer]() {
+                         reconnecting = true;
+                         reconnectTimer.start();
+                         window.setStatus(QStringLiteral("网络不稳定，正在重连…"));
+                     });
+    QObject::connect(&engine, &AgoraEngine::connectionLost, &window,
+                     [&window]() {
+                         window.setStatus(QStringLiteral("连接已中断，正在继续尝试重连…"));
+                     });
+    QObject::connect(&engine, &AgoraEngine::connectionRecovered, &window,
+                     [&window, &reconnecting, &reconnectTimer]() {
+                         reconnectTimer.stop();
+                         // 首次连接成功也会触发本信号，仅在提示过重连时才提示恢复
+                         if (reconnecting) {
+                             reconnecting = false;
+                             window.setStatus(QStringLiteral("连接已恢复"));
+                         }
+                     });
+    QObject::connect(&engine, &AgoraEngine::connectionFailed, &window,
+                     [&window, &reconnecting, &reconnectTimer]() {
+                         reconnectTimer.stop();
+                         reconnecting = false;
+                         window.setStatus(QStringLiteral("连接失败，SDK 已停止自动重连"));
+                     });
+    QObject::connect(&engine, &AgoraEngine::rejoinSucceeded, &window,
+                     [&window](std::uint32_t uid, int elapsedMs) {
+                         window.setStatus(QStringLiteral("已重新加入频道（uid=%1，耗时 %2 ms）")
+                                              .arg(uid).arg(elapsedMs));
+                     });
+    // 重连超时兜底：弹窗询问是否手动重新加入
+    QObject::connect(&reconnectTimer, &QTimer::timeout, &window,
+                     [&window, &engine, &reconnecting]() {
+                         reconnecting = false;
+                         QMessageBox box(&window);
+                         box.setWindowTitle(QStringLiteral("连接超时"));
+                         box.setText(QStringLiteral("网络重连超时，是否重新加入会议？"));
+                         auto* rejoinBtn = box.addButton(QStringLiteral("重新加入"), QMessageBox::AcceptRole);
+                         box.addButton(QStringLiteral("取消"), QMessageBox::RejectRole);
+                         box.exec();
+                         if (box.clickedButton() == rejoinBtn) {
+                             if (engine.rejoinChannel())
+                                 window.setStatus(QStringLiteral("正在重新加入频道…"));
+                             else
+                                 window.setStatus(QStringLiteral("重新加入失败：%1").arg(engine.lastError()));
                          }
                      });
 

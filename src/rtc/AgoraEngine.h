@@ -72,6 +72,9 @@ public:
     // 停止共享，恢复发布摄像头
     bool stopScreenShare();
 
+    // 手动重连：用上次入会的频道/Token/uid 重新入会（断线超时兜底）。
+    bool rejoinChannel();
+
     void leaveChannel();
 
     // SDK 版本号；未初始化时返回空串。
@@ -87,6 +90,14 @@ signals:
     void remoteUserOffline(std::uint32_t uid);
     void remoteCameraToggled(std::uint32_t uid, bool muted);  // 远端关闭(muted=true)/重开摄像头
 
+    // 断线重连：SDK 会自动重连，这些信号只用于 UI 提示与超时兜底
+    void connectionReconnecting();          // 网络中断，SDK 开始自动重连
+    void connectionLost();                  // 10 秒内未能重新入会（SDK 仍继续尝试）
+    void connectionRecovered();             // 连接恢复（首次连接成功也会触发）
+    void connectionFailed();                // 重连彻底失败（SDK 停止重连，约 20 分钟后）
+    void connectionDisconnected();          // 连接已断开（含主动 leave 与手动重连的中间态）
+    void rejoinSucceeded(std::uint32_t uid, int elapsedMs);   // SDK 自动重连成功重新入会
+
 private:
     class EventHandler;
 
@@ -96,6 +107,8 @@ private:
     QByteArray m_appId;
     QByteArray m_token;
     QByteArray m_channel;
+    std::uint32_t m_uid = 0;
+    bool m_pendingRejoin = false;   // 手动重连：leave 后等待 DISCONNECTED 再重新 join
 
     QString m_lastError;
 };
