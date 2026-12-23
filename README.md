@@ -4,6 +4,12 @@
 
 **核心目标**：多人音视频实时互动；会议中共享桌面与应用窗口。
 
+## 运行截图
+
+| 双人会议主界面 | 屏幕共享 |
+| --- | --- |
+| ![双人会议主界面](screenshots/camera-chat.png) | ![屏幕共享](screenshots/screen-share.png) |
+
 ## 功能进度
 
 - [x] 引擎初始化与频道加入
@@ -72,7 +78,8 @@ copy config\agora.ini.example config\agora.ini
 ├── cmake/AgoraSDK.cmake       声网 SDK 的 CMake 导入模块
 ├── config/agora.ini.example   配置模板
 ├── src/
-│   ├── main.cpp               程序入口与对象装配
+│   ├── main.cpp               程序入口
+│   ├── app/                   装配层（UI 与引擎信号接线）
 │   ├── rtc/                   声网引擎封装
 │   └── ui/                    界面
 ├── third_party/agora/         第三方 SDK（不入库）
