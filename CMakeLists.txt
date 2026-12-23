@@ -15,6 +15,8 @@ include(cmake/AgoraSDK.cmake)
 
 qt_add_executable(HelloMeeting
     src/main.cpp
+    src/app/MeetingController.h
+    src/app/MeetingController.cpp
     src/rtc/AgoraEngine.h
     src/rtc/AgoraEngine.cpp
     src/ui/JoinDialog.h
